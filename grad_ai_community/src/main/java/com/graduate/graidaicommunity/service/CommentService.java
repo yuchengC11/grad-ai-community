@@ -7,5 +7,13 @@ import com.graduate.graidaicommunity.vo.CommentAddDTO;
 
 public interface CommentService extends IService<Comment> {
     Result<?> addComment(CommentAddDTO dto);
-    Result<?> getCommentList(Long postId);
+    Result<?> getCommentList(Long postId, Integer pageNum, Integer pageSize);
+
+    Result<?> getMyComments(Integer pageNum, Integer pageSize);
+
+    /** 管理员删除任意评论 */
+    Result<?> deleteCommentByAdmin(Long commentId);
+
+    /** 删除自己的评论 */
+    Result<?> deleteMyComment(Long commentId);
 }

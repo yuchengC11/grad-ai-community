@@ -1,88 +1,96 @@
 <template>
-    <div class="message-page">
-        <el-tabs v-model="activeTab" @tab-change="handleTabChange">
-            <el-tab-pane label="全部" name="all"></el-tab-pane>
-            <el-tab-pane label="私信" name="chat"></el-tab-pane>
-            <el-tab-pane label="好友请求" name="requests"></el-tab-pane>
-            <el-tab-pane label="未读" name="unread"></el-tab-pane>
-        </el-tabs>
-
-        <div class="msg-list" v-if="activeTab === 'all' || activeTab === 'unread'">
-            <div class="msg-item" v-for="item in messageList" :key="item.id">
-                <div class="avatar">
-                    <el-avatar :size="44">{{ item.fromNickname?.charAt(0) || '系' }}</el-avatar>
-                </div>
-                <div class="msg-content">
-                    <div class="msg-top">
-                        <span class="name">{{ item.fromNickname || '系统消息' }}</span>
-                        <span class="time">{{ item.createTime?.replace('T', ' ') }}</span>
-                    </div>
-                    <div class="msg-text">{{ item.content?.slice(0, 30) }}{{ item.content?.length > 30 ? '...' : '' }}</div>
-                </div>
-                <div v-if="item.isRead === 0" class="dot"></div>
-            </div>
-            <el-empty v-if="!messageList.length" :description="activeTab === 'unread' ? '暂无未读消息' : '暂无消息'" />
+    <div class="page-container message-page">
+        <div class="page-header">
+            <h1 class="page-title">消息中心</h1>
+            <p class="page-desc">系统通知与私信会话</p>
         </div>
 
-        <div class="msg-list" v-if="activeTab === 'chat'">
-            <div class="msg-item" v-for="item in chatList" :key="item.id" @click="goToChat(item)">
-                <div class="avatar">
-                    <el-avatar :size="44" :src="item.avatar">{{ item.nickname?.charAt(0) }}</el-avatar>
-                </div>
-                <div class="msg-content">
-                    <div class="msg-top">
-                        <span class="name">{{ item.nickname }}</span>
-                        <span class="time">{{ item.lastTime?.replace('T', ' ') || '' }}</span>
-                    </div>
-                    <div class="msg-text">{{ item.lastContent?.slice(0, 30) || '暂无消息' }}</div>
-                </div>
-                <div v-if="item.unreadCount > 0" class="badge">{{ item.unreadCount }}</div>
+        <div class="msg-toolbar">
+            <div class="msg-tabs">
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.key"
+                    class="msg-tab"
+                    :class="{ active: activeTab === tab.key }"
+                    @click="switchTab(tab.key)"
+                >{{ tab.label }}</button>
             </div>
-            <el-empty v-if="!chatList.length" description="暂无私信" />
+            <el-button
+                v-if="activeTab !== 'chat' && hasUnread"
+                text
+                size="small"
+                class="read-all-btn"
+                @click="handleMarkAllRead"
+            >全部标为已读</el-button>
         </div>
 
-        <div class="msg-list" v-if="activeTab === 'requests'">
-            <div class="request-item" v-for="item in requests" :key="item.id">
-                <div class="avatar">
-                    <el-avatar :size="44" :src="item.avatar">{{ item.nickname?.charAt(0) }}</el-avatar>
+        <div class="panel msg-panel">
+            <template v-if="activeTab === 'chat'">
+                <div
+                    v-for="item in chatList"
+                    :key="item.id"
+                    class="msg-item"
+                    @click="goToChat(item)"
+                >
+                    <el-avatar :size="42" :src="item.avatar || undefined" class="msg-avatar">
+                        {{ (item.nickname || '友').charAt(0) }}
+                    </el-avatar>
+                    <div class="msg-body">
+                        <div class="msg-top">
+                            <span class="msg-name">{{ item.nickname || '未命名用户' }}</span>
+                            <span class="msg-time">{{ formatTime(item.lastTime) }}</span>
+                        </div>
+                        <div class="msg-text">{{ item.lastContent || '暂无消息' }}</div>
+                    </div>
+                    <span v-if="item.unreadCount > 0" class="msg-badge">{{ item.unreadCount }}</span>
                 </div>
-                <div class="request-content">
-                    <div class="request-name">{{ item.nickname }}</div>
-                    <div class="request-time">{{ item.createTime?.replace('T', ' ') }}</div>
+                <el-empty v-if="!chatList.length" description="暂无私信" :image-size="82" />
+            </template>
+
+            <template v-else>
+                <div v-for="item in messageList" :key="item.id" class="msg-item" @click="handleReadMessage(item)">
+                    <el-avatar :size="42" class="msg-avatar system-avatar">
+                        {{ (item.fromNickname || '系').charAt(0) }}
+                    </el-avatar>
+                    <div class="msg-body">
+                        <div class="msg-top">
+                            <span class="msg-name">{{ item.fromNickname || '系统消息' }}</span>
+                            <span class="msg-time">{{ formatTime(item.createTime) }}</span>
+                        </div>
+                        <div class="msg-text">{{ item.content }}</div>
+                    </div>
+                    <span v-if="item.isRead === 0" class="unread-dot"></span>
                 </div>
-                <div class="request-actions">
-                    <el-button size="small" type="success" @click="acceptRequest(item.id)">同意</el-button>
-                    <el-button size="small" type="danger" @click="rejectRequest(item.id)">拒绝</el-button>
-                </div>
-            </div>
-            <el-empty v-if="!requests.length" description="暂无好友请求" />
+                <el-empty
+                    v-if="!messageList.length"
+                    :description="activeTab === 'unread' ? '暂无未读消息' : '暂无消息'"
+                    :image-size="82"
+                />
+            </template>
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getMessageList } from '@/api/message'
-import { getPendingRequests, acceptFriend, rejectFriend } from '@/api/friend'
+import { getMessageList, markAllMessagesRead, markMessageRead } from '@/api/message'
 import { getChatList } from '@/api/chat'
+import { formatTime } from '@/utils/format'
 
 const router = useRouter()
+
+const tabs = [
+    { key: 'all', label: '全部' },
+    { key: 'chat', label: '私信' },
+    { key: 'unread', label: '未读' }
+]
+
 const activeTab = ref('all')
 const messageList = ref([])
 const chatList = ref([])
-const requests = ref([])
-
-const handleTabChange = (tab) => {
-    if (tab === 'all' || tab === 'unread') {
-        loadMessages()
-    } else if (tab === 'chat') {
-        loadChatList()
-    } else if (tab === 'requests') {
-        loadRequests()
-    }
-}
+const hasUnread = computed(() => messageList.value.some((item) => item.isRead === 0))
 
 const loadMessages = async () => {
     try {
@@ -102,128 +110,156 @@ const loadChatList = async () => {
     }
 }
 
-const loadRequests = async () => {
-    try {
-        const res = await getPendingRequests()
-        requests.value = res.data || []
-    } catch {
-        requests.value = []
-    }
-}
-
-const acceptRequest = async (friendId) => {
-    try {
-        await acceptFriend(friendId)
-        ElMessage.success('已接受好友请求')
-        loadRequests()
-    } catch {
-        ElMessage.error('操作失败')
-    }
-}
-
-const rejectRequest = async (friendId) => {
-    try {
-        await rejectFriend(friendId)
-        ElMessage.success('已拒绝')
-        loadRequests()
-    } catch {
-        ElMessage.error('操作失败')
-    }
+const switchTab = (tab) => {
+    if (activeTab.value === tab) return
+    activeTab.value = tab
+    if (tab === 'chat') loadChatList()
+    else loadMessages()
 }
 
 const goToChat = (item) => {
     router.push({ path: '/chat', query: { to: item.id } })
 }
 
-onMounted(() => {
-    loadMessages()
-})
+const handleReadMessage = async (item) => {
+    if (item.isRead !== 0) return
+    try {
+        await markMessageRead(item.id)
+        item.isRead = 1
+        if (activeTab.value === 'unread') {
+            messageList.value = messageList.value.filter((msg) => msg.id !== item.id)
+        }
+    } catch {
+        // 错误提示已由请求拦截器统一处理
+    }
+}
+
+const handleMarkAllRead = async () => {
+    try {
+        const res = await markAllMessagesRead()
+        ElMessage.success(res.data || '已全部标记为已读')
+        if (activeTab.value === 'unread') {
+            messageList.value = []
+        } else {
+            messageList.value.forEach((item) => { item.isRead = 1 })
+        }
+    } catch {
+        // 错误提示已由请求拦截器统一处理
+    }
+}
+
+onMounted(loadMessages)
 </script>
 
 <style scoped>
 .message-page {
-    background: #fff;
-    min-height: 100%;
-    padding-bottom: 20px;
+    max-width: 820px;
 }
-.msg-list {
-    padding: 0 16px;
+.msg-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.msg-tabs {
+    display: inline-flex;
+    background: #fff;
+    border: 1px solid #ebedf0;
+    border-radius: 999px;
+    padding: 3px;
+}
+.msg-tab {
+    border: none;
+    background: transparent;
+    font-size: 13.5px;
+    color: #6b7280;
+    padding: 6px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s, color 0.2s;
+}
+.msg-tab.active {
+    background: var(--brand-primary);
+    color: #fff;
+    font-weight: 500;
+}
+.msg-panel {
+    padding: 6px 18px;
 }
 .msg-item {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 14px 0;
-    border-bottom: 1px solid #f0f0f0;
-    position: relative;
+    border-bottom: 1px solid #f5f6f7;
     cursor: pointer;
+    transition: background 0.2s;
+}
+.msg-item:last-child {
+    border-bottom: none;
 }
 .msg-item:hover {
-    background: #f8f9fa;
+    background: #fafbfc;
 }
-.msg-content {
+.msg-avatar {
+    flex-shrink: 0;
+    background: var(--brand-primary-soft);
+    color: var(--brand-primary);
+    font-weight: 600;
+}
+.system-avatar {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+.msg-body {
     flex: 1;
     min-width: 0;
 }
 .msg-top {
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
-    margin-bottom: 6px;
+    gap: 12px;
+    margin-bottom: 5px;
 }
-.name {
-    font-weight: 600;
-    color: #333;
-    font-size: 15px;
+.msg-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #111827;
 }
-.time {
+.msg-time {
     font-size: 12px;
-    color: #999;
+    color: #9ca3af;
+    flex-shrink: 0;
 }
 .msg-text {
-    font-size: 14px;
-    color: #666;
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.5;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.dot {
+.msg-badge {
+    flex-shrink: 0;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.unread-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #f56c6c;
+    background: #ef4444;
     flex-shrink: 0;
-}
-.badge {
-    background: #f56c6c;
-    color: #fff;
-    border-radius: 50%;
-    padding: 2px 8px;
-    font-size: 12px;
-    min-width: 20px;
-    text-align: center;
-}
-
-/* 好友请求 */
-.request-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 0;
-    border-bottom: 1px solid #f0f0f0;
-}
-.request-content {
-    flex: 1;
-}
-.request-name {
-    font-weight: 600;
-    color: #333;
-}
-.request-time {
-    font-size: 12px;
-    color: #999;
-}
-.request-actions {
-    display: flex;
-    gap: 8px;
 }
 </style>

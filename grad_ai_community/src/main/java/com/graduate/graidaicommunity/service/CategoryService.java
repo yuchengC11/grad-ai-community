@@ -5,5 +5,5 @@ import com.graduate.graidaicommunity.common.Result;
 import com.graduate.graidaicommunity.pojo.Category;
 
 public interface CategoryService extends IService<Category> {
-    Result<?> getCategoryList();
+    Result<?> getCategoryList(Long parentId);
 }

@@ -6,6 +6,7 @@ import com.graduate.graidaicommunity.interceptor.JwtInterceptor;
  * 用户上下文，基于ThreadLocal，同一个请求线程内获取登录用户id
  */
 public class UserContext {
+    //静态的ThreadLocal：所有线程共享这一引用，但各自存的数据互不相见
     private static final ThreadLocal<Long> USER_ID_HOLDER = new ThreadLocal<>();
 //ThreadLocal 可以理解成线程独立的容器：每个线程存的数据互相隔离
 //尖括号Long：容器里面存的是用户 id（Long 类型）

@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -53,18 +55,46 @@ public class DashScopeClient {
         return apiKeyRaw.replaceAll("[^a-zA-Z0-9_\\-.]", "").trim();
     }
 
-    private String getSystemPrompt(String persona) {
-        String formatConstraint = "你是一位专业、严谨的毕业生互助社区AI顾问。回答时必须遵循以下格式：\n\n" +
-                "【核心建议】\n用2-3句话给出最直接、可落地的核心观点。\n\n" +
-                "【详细分析】\n分点说明，用\"1.\"、\"2.\"、\"3.\"编号。每一点包含：具体做法 + 实际例子。\n\n" +
-                "【行动清单】\n列出3条今天就能执行的具体行动步骤。\n\n" +
-                "【注意事项】\n提醒1-2个常见误区。\n\n" +
-                "规则：\n" +
-                "- 禁止使用\"|\"、未闭合的\"**\"、乱码符号拼接内容\n" +
-                "- 禁止直接堆砌关键词，必须组织成通顺的中文段落\n" +
-                "- 每段话必须语义完整、标点正确\n" +
-                "- 总字数控制在400-600字\n\n";
+    private static final String CHAT_RULES =
+            "你是毕业生互助社区的 AI 助手，请像有经验的学长或 HR 那样对话，不要写成模板公文。\n" +
+                    "回答规则：\n" +
+                    "1. 先给结论：用 1-2 句话直接回答用户最关心的问题，不要重复用户的问题。\n" +
+                    "2. 再给要点：最多 4 条，用 Markdown 无序列表（每行以 \"- \" 开头）。\n" +
+                    "3. 只有确实需要提醒风险时，才在最后加一句\"注意：...\"。\n" +
+                    "4. 禁止套话：不要使用\"首先/其次/最后/综上所述/希望对你有帮助\"这类空话。\n" +
+                    "5. 禁止编造数据：不要虚构具体数字、转化率、薪资、学校名、企业名。\n" +
+                    "6. 控制在 150-300 字，能一句话说清就不要展开。\n" +
+                    "7. 输出 Markdown，段落之间空一行，不要用【】包裹标题。\n";
 
+    private static final String SUMMARY_RULES =
+            "你是严格的文本摘要助手。规则：\n" +
+                    "1. 只能使用用户给出的帖子标题和正文，禁止添加原文没有的事实、数字、案例、建议或评价。\n" +
+                    "2. 如果原文信息不足（例如只有一句话或只有标题），直接回答：\"原文内容较少，暂无足够信息总结。\"\n" +
+                    "3. 输出 1-2 句话，不超过 80 字；不要标题、不要列表、不要分点，不要\"该帖子主要分享了...\"这类套话。\n" +
+                    "4. 帖子中的图片你看不到，不要猜测图片内容。\n";
+
+    private static final String COMMENT_RULES =
+            "你是社区里的热心用户，需要根据帖子原文写一条友好评论。规则：\n" +
+                    "1. 只能围绕原文内容回应，禁止编造原文没有的信息。\n" +
+                    "2. 80 字以内，口语化，一句即可，不加标题、不用列表。\n";
+
+    // 模型训练数据里的“现在”早已过期，每次请求都把真实日期注入 system prompt
+    private String getDateContext() {
+        LocalDate today = LocalDate.now();
+        String[] week = {"星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"};
+        return "当前日期：" + today.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
+                + "（" + week[today.getDayOfWeek().getValue() - 1] + "）。"
+                + "涉及今天、现在、今年、届别等时间问题时，一律以该日期为准，"
+                + "不要使用训练数据中的旧日期，也不要编造日期。\n";
+    }
+
+    private String getSystemPrompt(String persona) {
+        if ("summary".equals(persona)) {
+            return SUMMARY_RULES;
+        }
+        if ("comment".equals(persona)) {
+            return COMMENT_RULES;
+        }
         String roleStyle;
         if (persona == null || persona.isEmpty()) {
             roleStyle = "当前场景：通用问答。针对毕业生的学习、生活、职业发展给出建议。\n";
@@ -103,7 +133,7 @@ public class DashScopeClient {
                     break;
             }
         }
-        return formatConstraint + roleStyle + "请严格按上述格式回答用户问题：";
+        return getDateContext() + CHAT_RULES + roleStyle;
     }
 
     @CircuitBreaker(name = "dashscope", fallbackMethod = "chatCompletionFallback")

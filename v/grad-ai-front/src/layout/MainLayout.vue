@@ -1,63 +1,78 @@
 <template>
     <div class="main-layout">
         <header class="top-nav">
-            <div class="nav-container">
-                <div class="nav-left">
-                    <img src="/logo.png" alt="Logo" class="logo" />
-                    <span class="brand">毕业生互助社区</span>
-                    <span
-                        v-for="tab in tabs"
-                        :key="tab.key"
-                        class="nav-link"
-                        :class="{ active: currentTab === tab.key }"
-                        @click="switchTab(tab.key)"
-                    >
-                        {{ tab.label }}
+            <div class="nav-inner">
+                <div class="brand" @click="goHome">
+                    <span class="brand-mark">
+                        <el-icon><School /></el-icon>
                     </span>
+                    <span class="brand-name">GradAI</span>
                 </div>
 
-                <div class="nav-center">
+                <div class="nav-search">
                     <el-input
                         v-model="searchKeyword"
-                        placeholder="搜索"
-                        size="large"
+                        placeholder="搜索经验、话题"
                         clearable
                         @keyup.enter="handleSearch"
-                        class="search-input"
                     >
-                        <template #suffix>
-                            <el-icon class="search-btn" @click="handleSearch">
-                                <Search />
-                            </el-icon>
+                        <template #prefix>
+                            <el-icon><Search /></el-icon>
                         </template>
                     </el-input>
                 </div>
 
-                <div class="nav-right">
-                    <el-icon class="icon-btn" @click="$router.push('/favorites')" title="我的收藏">
-                        <Star />
-                    </el-icon>
-                    <el-icon class="icon-btn" @click="$router.push('/message')" title="消息">
-                        <Bell />
-                    </el-icon>
+                <div class="nav-actions">
+                    <span
+                        v-if="userInfo?.role === 'ADMIN'"
+                        class="admin-role"
+                        @click="go('/admin')"
+                    >
+                        <el-icon><CircleCheckFilled /></el-icon>
+                        管理员
+                    </span>
 
-                    <div class="user-area">
-                        <template v-if="userInfo">
-                            <div class="user-profile" @click="$router.push('/mine')">
-                                <el-avatar :size="32" class="user-avatar"
-                                           :src="userInfo?.avatar ? 'http://localhost:8081' + userInfo.avatar : undefined">
-                                    {{ userInfo?.nickname?.charAt(0) || 'U' }}
-                                </el-avatar>
-                                <span class="username">{{ userInfo?.nickname }}</span>
-                            </div>
-                            <el-button size="small" link @click.stop="logout" class="logout-btn">
-                                退出
-                            </el-button>
+                    <el-button class="publish-btn" type="primary" @click="goPublish">
+                        <el-icon><EditPen /></el-icon>
+                        <span>发布</span>
+                    </el-button>
+
+                    <el-tooltip content="消息中心" placement="bottom">
+                        <el-badge
+                            :value="unreadMessageCount"
+                            :max="99"
+                            :hidden="!unreadMessageCount"
+                            class="msg-badge-wrap"
+                        >
+                            <el-icon class="icon-btn" @click="go('/message')"><Bell /></el-icon>
+                        </el-badge>
+                    </el-tooltip>
+
+                    <el-dropdown v-if="userInfo" trigger="click" class="user-dropdown" @command="handleCommand">
+                        <div class="user-entry">
+                            <el-avatar :size="30" :src="userInfo.avatar || undefined" class="user-avatar">
+                                {{ (userInfo.nickname || 'U').charAt(0) }}
+                            </el-avatar>
+                            <span class="user-name">{{ userInfo.nickname }}</span>
+                            <el-icon class="arrow"><ArrowDown /></el-icon>
+                        </div>
+                        <template #dropdown>
+                            <el-dropdown-menu>
+                                <el-dropdown-item command="mine">个人主页</el-dropdown-item>
+                                <el-dropdown-item command="my-posts">我的帖子</el-dropdown-item>
+                                <el-dropdown-item command="favorites">我的收藏</el-dropdown-item>
+                                <el-dropdown-item command="likes">我赞过的</el-dropdown-item>
+                                <el-dropdown-item v-if="userInfo.role !== 'ADMIN'" command="my-reports">我的举报</el-dropdown-item>
+                                <el-dropdown-item command="ai/chat">AI 助手</el-dropdown-item>
+                                <el-dropdown-item v-if="userInfo.role === 'ADMIN'" command="admin" divided>管理后台</el-dropdown-item>
+                                <el-dropdown-item command="logout" :divided="userInfo.role !== 'ADMIN'">退出登录</el-dropdown-item>
+                            </el-dropdown-menu>
                         </template>
-                        <template v-else>
-                            <el-button size="small" @click="$router.push('/login')">登录</el-button>
-                            <el-button size="small" type="primary" @click="$router.push('/register')">注册</el-button>
-                        </template>
+                    </el-dropdown>
+
+                    <div v-else class="auth-buttons">
+                        <el-button text @click="go('/login')">登录</el-button>
+                        <el-button type="primary" plain @click="go('/register')">注册</el-button>
                     </div>
                 </div>
             </div>
@@ -66,39 +81,25 @@
         <main class="page-body">
             <router-view />
         </main>
-        <AiAssistant />
+        <AiAssistant v-if="route.path !== '/ai/chat'" />
     </div>
 </template>
 
 <script setup>
-import AiAssistant from '@/components/AiAssistant.vue'
-import { ref, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Bell, Star, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, CircleCheckFilled, EditPen, School, Search } from '@element-plus/icons-vue'
+import AiAssistant from '@/components/AiAssistant.vue'
 import { getUserInfo } from '@/api/user'
+import { getUnreadCount } from '@/api/message'
+import { getUnreadCount as getPrivateUnreadCount } from '@/api/chat'
+import { addSearchHistory } from '@/utils/searchHistory'
 
 const router = useRouter()
 const route = useRoute()
 
-const tabs = [
-    { key: 'home', label: '首页' },
-    { key: 'kaoyan', label: '考研' },
-    { key: 'gongkao', label: '考公' },
-    { key: 'kaobian', label: '考编' },
-    { key: 'jiuye', label: '就业' }
-]
-
-const currentTab = computed({
-    get: () => route.query.tab || 'home',
-    set: (val) => {
-        router.push({ path: '/home', query: { tab: val } })
-    }
-})
-
-const switchTab = (key) => {
-    currentTab.value = key
-}
+const goHome = () => router.push('/home')
 
 const searchKeyword = ref('')
 const handleSearch = () => {
@@ -107,202 +108,284 @@ const handleSearch = () => {
         ElMessage.warning('请输入搜索关键词')
         return
     }
+    addSearchHistory(keyword)
     router.push({ path: '/search', query: { keyword } })
 }
 
-const userInfo = ref(null)
+const go = (path) => router.push(path)
 
-const fetchUserInfo = async () => {
-    const token = localStorage.getItem('token')
-    if (token) {
-        try {
-            const res = await getUserInfo()
-            userInfo.value = res.data
-        } catch {
-            localStorage.removeItem('token')
-            localStorage.removeItem('userInfo')
-            userInfo.value = null
-        }
-    } else {
-        userInfo.value = null
+const userInfo = ref(null)
+const unreadMessageCount = ref(0)
+
+const loadUnreadCount = async () => {
+    if (!localStorage.getItem('token')) {
+        unreadMessageCount.value = 0
+        return
+    }
+    try {
+        // 顶栏角标 = 系统消息未读 + 私信未读
+        const [sysRes, chatRes] = await Promise.all([getUnreadCount(), getPrivateUnreadCount()])
+        unreadMessageCount.value = (Number(sysRes.data) || 0) + (Number(chatRes.data) || 0)
+    } catch {
+        unreadMessageCount.value = 0
     }
 }
 
-const logout = () => {
-    ElMessageBox.confirm('确定退出吗？', '提示').then(() => {
+watch(
+    () => route.path,
+    (path) => {
+        if (path === '/message' || path === '/home') loadUnreadCount()
+    }
+)
+
+const fetchUserInfo = async () => {
+    if (!localStorage.getItem('token')) {
+        userInfo.value = null
+        return
+    }
+    try {
+        const res = await getUserInfo()
+        userInfo.value = res.data
+        // 同步最新角色，供列表/详情页判断是否显示互动按钮
+        localStorage.setItem('userInfo', JSON.stringify(res.data || {}))
+    } catch {
         localStorage.removeItem('token')
         localStorage.removeItem('userInfo')
         userInfo.value = null
-        router.push('/login')
-    }).catch(() => {})
+    }
 }
 
-onMounted(() => {
-    fetchUserInfo()
-    if (route.path === '/' || route.path === '') {
-        router.replace({ path: '/home', query: { tab: 'home' } })
+const goPublish = () => {
+    if (!localStorage.getItem('token')) {
+        ElMessage.warning('请先登录再发布')
+        router.push({ path: '/login', query: { redirect: '/post/add' } })
+        return
     }
+    router.push('/post/add')
+}
+
+const handleCommand = async (command) => {
+    if (command === 'logout') {
+        try {
+            await ElMessageBox.confirm('确定要退出登录吗？', '提示', {
+                confirmButtonText: '退出',
+                cancelButtonText: '取消'
+            })
+        } catch {
+            return
+        }
+        localStorage.removeItem('token')
+        localStorage.removeItem('userInfo')
+        localStorage.removeItem('userId')
+        userInfo.value = null
+        ElMessage.success('已退出登录')
+        router.push('/home')
+        return
+    }
+    go(`/${command}`)
+}
+
+onMounted(async () => {
+    await fetchUserInfo()
+    await loadUnreadCount()
 })
 </script>
 
 <style scoped>
 .main-layout {
-    height: 100vh;
+    min-height: 100vh;
     display: flex;
     flex-direction: column;
-    background: #f5f7fa;
+    background: var(--brand-bg);
 }
 
 .top-nav {
     height: 64px;
-    background: #ffffff;
-    border-bottom: 1px solid #e8e8e8;
-    flex-shrink: 0;
+    background: #fff;
+    border-bottom: 1px solid #edf0f4;
     position: sticky;
     top: 0;
     z-index: 100;
-    display: flex;
-    justify-content: center;
-    padding: 0 20px;
-}
-
-.nav-container {
-    width: 100%;
-    max-width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.nav-left {
-    display: flex;
-    align-items: center;
-    gap: 20px;
     flex-shrink: 0;
 }
-
-.logo {
-    height: 32px;
-    width: auto;
+.nav-inner {
+    width: min(max(80vw, 1100px), 1600px, 100%);
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
 }
 
 .brand {
-    font-size: 18px;
-    font-weight: 600;
-    color: #409eff;
-    white-space: nowrap;
-    margin-right: 4px;
-}
-
-.nav-link {
-    font-size: 15px;
-    color: #666;
-    cursor: pointer;
-    padding: 4px 0;
-    border-bottom: 3px solid transparent;
-    transition: all 0.2s;
-    white-space: nowrap;
-}
-.nav-link.active {
-    color: #409eff;
-    font-weight: 600;
-    border-bottom-color: #409eff;
-}
-.nav-link:hover {
-    color: #409eff;
-}
-
-.nav-center {
-    flex: 1;
-    max-width: 600px;
-    min-width: 120px;
-    margin-left: 200px;
-}
-.search-input {
-    width: 100%;
-}
-.search-btn {
-    font-size: 18px;
-    cursor: pointer;
-    color: #909399;
-    transition: color 0.2s;
-}
-.search-btn:hover {
-    color: #409eff;
-}
-
-.nav-right {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 9px;
+    cursor: pointer;
     flex-shrink: 0;
-    margin-left: auto;
+}
+.brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--brand-primary);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    box-shadow: 0 4px 10px rgba(40, 120, 208, 0.24);
+}
+.brand-name {
+    font-size: 17px;
+    font-weight: 700;
+    color: #111827;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
 }
 
+.nav-search {
+    flex: 1;
+    min-width: 200px;
+    max-width: 520px;
+    margin: 0 10px;
+}
+.nav-search :deep(.el-input__wrapper) {
+    border-radius: 999px;
+    background: #f4f6f9;
+    box-shadow: none;
+    border: 1px solid #edf0f4;
+    padding: 2px 14px;
+}
+.nav-search :deep(.el-input__wrapper.is-focus) {
+    background: #fff;
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 1px var(--brand-primary) inset;
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+.admin-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    color: var(--brand-primary);
+    background: var(--brand-primary-soft);
+    border-radius: 999px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.admin-role:hover {
+    background: #d9e8f8;
+}
+.admin-role .el-icon {
+    font-size: 14px;
+}
+.publish-btn {
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-weight: 500;
+    box-shadow: 0 4px 10px rgba(40, 120, 208, 0.2);
+}
 .icon-btn {
-    font-size: 22px;
-    color: #666;
+    font-size: 19px;
+    color: #6b7280;
     cursor: pointer;
     transition: color 0.2s;
 }
 .icon-btn:hover {
-    color: #409eff;
+    color: var(--brand-primary);
 }
 
-.user-area {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 14px;
+.msg-badge-wrap {
+    display: inline-flex;
+}
+.msg-badge-wrap :deep(.el-badge__content) {
+    transform: translate(60%, -60%);
 }
 
-.user-profile {
+.user-dropdown {
+    margin-left: 2px;
+}
+.user-entry {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
+    padding: 4px 8px 4px 4px;
+    border-radius: 999px;
     cursor: pointer;
-    padding: 4px 8px;
-    border-radius: 20px;
     transition: background 0.2s;
 }
-.user-profile:hover {
-    background: #f0f2f5;
+.user-entry:hover {
+    background: #f3f4f6;
 }
 .user-avatar {
-    background: #409eff;
-    color: #fff;
+    background: var(--brand-primary-soft);
+    color: var(--brand-primary);
     font-weight: 600;
-    font-size: 14px;
+    font-size: 13px;
 }
-.username {
+.user-name {
     font-size: 14px;
-    color: #333;
-    max-width: 60px;
+    color: #1f2937;
+    max-width: 76px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.logout-btn {
-    color: #999;
+.arrow {
+    font-size: 12px;
+    color: #9ca3af;
+}
+.auth-buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .page-body {
     flex: 1;
-    overflow-y: auto;
-    padding-bottom: 0;
 }
 
 @media (max-width: 900px) {
-    .nav-link {
-        font-size: 13px;
-    }
-    .brand {
-        font-size: 16px;
-    }
-    .nav-left {
+    .nav-inner {
         gap: 12px;
+        padding: 0 14px;
+    }
+    .nav-search {
+        max-width: 320px;
+    }
+    .user-name {
+        display: none;
+    }
+    .admin-role span {
+        display: none;
     }
 }
-@media (max-width: 700px) {
+
+@media (max-width: 640px) {
+    .nav-search {
+        display: none;
+    }
+    .nav-actions {
+        gap: 12px;
+    }
+    .publish-btn span {
+        display: none;
+    }
+    .publish-btn {
+        padding: 8px 10px;
+    }
+    .admin-role {
+        display: none;
+    }
 }
 </style>

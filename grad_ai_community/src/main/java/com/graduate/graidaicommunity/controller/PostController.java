@@ -20,8 +20,9 @@ public class PostController {
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) Long parentCategoryId,
-            @RequestParam(required = false) Long categoryId) {
-        return postService.getPostList(pageNum, pageSize, parentCategoryId, categoryId);
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(defaultValue = "new") String sort) {
+        return postService.getPostList(pageNum, pageSize, parentCategoryId, categoryId, sort);
     }
 //帖子详情
     @GetMapping("/{id}")
@@ -35,7 +36,21 @@ public class PostController {
         post.setTitle(dto.getTitle());
         post.setContent(dto.getContent());
         post.setCategoryId(dto.getCategoryId());
-        return postService.addPost(post);
+        post.setCoverImage(dto.getCoverImage());
+        post.setImages(dto.getImages());
+        return postService.addPost(post, dto.getTagIds());
+    }
+//编辑帖子（仅作者本人）
+    @PutMapping("/{postId}")
+    public Result<?> updatePost(@PathVariable Long postId,
+                                @Valid @RequestBody PostPublishDTO dto) {
+        Post post = new Post();
+        post.setTitle(dto.getTitle());
+        post.setContent(dto.getContent());
+        post.setCategoryId(dto.getCategoryId());
+        post.setCoverImage(dto.getCoverImage());
+        post.setImages(dto.getImages());
+        return postService.updatePost(postId, post, dto.getTagIds());
     }
 //点赞切换
     @PostMapping("/like/toggle")

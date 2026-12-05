@@ -19,7 +19,7 @@ public class AiPostController {
     @Resource
     private AiPostService aiPostService;
 
-    @GetMapping("/summary")
+    @GetMapping("/summary")//摘要&评论生成
     public Result<String> getPostSummary(@RequestParam("postId") Long postId) {
         if (postId == null || postId <= 0) {
             return Result.fail(400, "postId 必须是正整数");

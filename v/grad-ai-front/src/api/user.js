@@ -31,6 +31,33 @@ export function updateUserInfo(data) {
     })
 }
 
+/** 修改密码（需旧密码校验） */
+export function changePassword(data) {
+    return request({
+        url: '/user/password',
+        method: 'post',
+        data
+    })
+}
+
+/** 学生认证：提交学号 */
+export function verifyStudent(studentNo) {
+    return request({
+        url: '/user/student/verify',
+        method: 'post',
+        data: { studentNo }
+    })
+}
+
+/** 密码找回：账号 + 已认证学号 */
+export function resetPassword(data) {
+    return request({
+        url: '/user/password/reset',
+        method: 'post',
+        data
+    })
+}
+
 export function uploadAvatar(formData) {
     return request({
         url: '/user/avatar',
@@ -54,5 +81,12 @@ export function searchUsers(keyword) {
         url: '/user/search',
         method: 'get',
         params: { keyword }
+    })
+}
+
+export function getUserStats(id) {
+    return request({
+        url: `/user/${id}/stats`,
+        method: 'get'
     })
 }

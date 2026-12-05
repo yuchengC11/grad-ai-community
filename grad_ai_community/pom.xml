@@ -49,13 +49,7 @@
             <artifactId>okhttp</artifactId>
             <version>4.9.3</version>
         </dependency>
-        <!-- JWT工具 -->
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt</artifactId>
-            <version>0.9.1</version>
-        </dependency>
-        <!-- Hutool工具类（通用工具库，字符串、日期、文件等工具，简化代码） -->
+        <!-- Hutool工具类（通用工具库，字符串、日期、文件、JWT等工具，简化代码） -->
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>

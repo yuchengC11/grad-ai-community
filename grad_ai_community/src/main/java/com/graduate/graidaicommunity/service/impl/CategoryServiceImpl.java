@@ -14,8 +14,12 @@ import java.util.List;
 public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
 
     @Override
-    public Result<?> getCategoryList() {
+    public Result<?> getCategoryList(Long parentId) {
         LambdaQueryWrapper<Category> wrapper = new LambdaQueryWrapper<>();
+        // 传 parentId 时只查该层级：0 = 只要一级栏目，其他 = 该栏目下的子分类
+        if (parentId != null) {
+            wrapper.eq(Category::getParentId, parentId);
+        }
         wrapper.orderByAsc(Category::getSortOrder);
         List<Category> list = this.list(wrapper);
         return Result.success(list);

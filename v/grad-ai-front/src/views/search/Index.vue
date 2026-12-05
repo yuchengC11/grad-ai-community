@@ -1,42 +1,68 @@
 <template>
     <div class="search-page">
-        <div class="search-results">
-            <div class="post-card" v-for="item in list" :key="item.id" @click="$router.push(`/post/detail/${item.id}`)">
-                <div class="post-title">{{ item.title }}</div>
-                <div class="post-desc">{{ item.content?.slice(0, 80) }}...</div>
-                <div class="post-footer">
-                    <span class="author">{{ item.nickname || '匿名' }}</span>
-                    <span>{{ item.createTime?.replace('T', ' ') }}</span>
-                    <span class="like">❤️ {{ item.likeCount || 0 }}</span>
-                    <span>💬 {{ item.commentCount || 0 }}</span>
-                </div>
+        <div class="search-inner">
+            <div class="search-head">
+                <h1>搜索结果</h1>
+                <p v-if="keyword">“{{ keyword }}” 共 {{ total }} 篇帖子</p>
+                <p v-else>在上方搜索框输入关键词，查找帖子与话题</p>
             </div>
-            <el-empty v-if="!list.length && !loading" description="暂无搜索结果" />
-            <div v-if="loading" class="loading-text">搜索中...</div>
-        </div>
 
-        <div class="pagination-wrap" v-if="total > 0">
-            <el-pagination
+            <div v-if="!keyword" class="history-panel">
+                <div class="history-head">
+                    <span class="history-title">最近搜索</span>
+                    <button v-if="history.length" class="history-clear" @click="handleClearHistory">清空记录</button>
+                </div>
+                <div v-if="history.length" class="history-tags">
+                    <span
+                        v-for="item in history"
+                        :key="item"
+                        class="history-tag"
+                        @click="searchFromHistory(item)"
+                    >{{ item }}</span>
+                </div>
+                <p v-else class="history-empty">还没有搜索记录，试试搜索感兴趣的话题吧</p>
+            </div>
+
+            <template v-if="loading">
+                <div v-for="i in 3" :key="i" class="skeleton-card">
+                    <el-skeleton :rows="3" animated />
+                </div>
+            </template>
+
+            <template v-else>
+                <PostCard v-for="item in list" :key="item.id" :post="item" />
+                <div v-if="keyword && !list.length" class="empty-wrap">
+                    <el-empty description="没有找到相关帖子，换个关键词试试" />
+                </div>
+            </template>
+
+            <div v-if="total > pageSize" class="pagination-wrap">
+                <el-pagination
                     v-model:current-page="pageNum"
-                    v-model:page-size="pageSize"
+                    :page-size="pageSize"
                     :total="total"
                     layout="prev, pager, next"
+                    background
                     @current-change="doSearch"
-            />
+                />
+            </div>
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import PostCard from '@/components/PostCard.vue'
 import { searchPosts } from '@/api/post'
+import { addSearchHistory, clearSearchHistory, getSearchHistory } from '@/utils/searchHistory'
 
 const route = useRoute()
 const router = useRouter()
+
 const keyword = ref('')
+const history = ref(getSearchHistory())
 const list = ref([])
 const total = ref(0)
 const pageNum = ref(1)
@@ -50,13 +76,17 @@ const doSearch = async () => {
         return
     }
     router.replace({ query: { keyword: kw } })
+    history.value = addSearchHistory(kw)
     loading.value = true
     try {
-        const res = await searchPosts({ keyword: kw, pageNum: pageNum.value, pageSize: pageSize.value })
-        list.value = res.data.records || []
-        total.value = res.data.total || 0
-    } catch (e) {
-        ElMessage.error('搜索失败')
+        const res = await searchPosts({
+            keyword: kw,
+            pageNum: pageNum.value,
+            pageSize: pageSize.value
+        })
+        list.value = res.data?.records || []
+        total.value = res.data?.total || 0
+    } catch {
         list.value = []
         total.value = 0
     } finally {
@@ -64,83 +94,129 @@ const doSearch = async () => {
     }
 }
 
-const clearSearch = () => {
-    keyword.value = ''
-    list.value = []
-    total.value = 0
-    router.replace({ query: {} })
+const searchFromHistory = (item) => {
+    router.replace({ path: '/search', query: { keyword: item } })
 }
 
-onMounted(() => {
-    const kw = route.query.keyword
-    if (kw) {
-        keyword.value = kw
-        doSearch()
-    }
-})
+const handleClearHistory = () => {
+    clearSearchHistory()
+    history.value = []
+    ElMessage.success('已清空搜索记录')
+}
 
-watch(() => route.query.keyword, (newKw) => {
-    if (newKw) {
-        keyword.value = newKw
-        doSearch()
-    } else {
-        clearSearch()
+const syncFromRoute = () => {
+    keyword.value = route.query.keyword || ''
+    pageNum.value = 1
+    if (keyword.value) doSearch()
+    else {
+        list.value = []
+        total.value = 0
     }
-})
+}
+
+watch(() => route.query.keyword, syncFromRoute)
+onMounted(syncFromRoute)
 </script>
 
 <style scoped>
 .search-page {
-    padding: 16px;
-    background: #f5f7fa;
-    min-height: 100vh;
+    background: #f6f7f9;
+    min-height: 100%;
 }
-.search-header {
-    margin-bottom: 20px;
+.search-inner {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 20px 20px 50px;
 }
-.search-header .el-input {
-    flex: 1;
+.search-head {
+    margin-bottom: 16px;
 }
-.search-results {
+.search-head h1 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111827;
+    margin-bottom: 4px;
+}
+.search-head p {
+    font-size: 13px;
+    color: #6b7280;
+}
+.history-panel {
     background: #fff;
-    border-radius: 8px;
-    padding: 12px;
+    border: 1px solid #eef0f2;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
 }
-.post-card {
-    padding: 12px 0;
-    border-bottom: 1px solid #f0f0f0;
-    cursor: pointer;
-}
-.post-card:last-child {
-    border-bottom: none;
-}
-.post-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
-}
-.post-desc {
-    color: #666;
-    font-size: 14px;
-    margin: 6px 0;
-}
-.post-footer {
+.history-head {
     display: flex;
-    gap: 16px;
-    font-size: 12px;
-    color: #999;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
-.author {
-    color: #409eff;
+.history-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #111827;
+}
+.history-clear {
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 12.5px;
+    color: #9ca3af;
+    cursor: pointer;
+    font-family: inherit;
+}
+.history-clear:hover {
+    color: #dc2626;
+}
+.history-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.history-tag {
+    font-size: 13px;
+    color: #4b5563;
+    background: #f6f7f9;
+    border: 1px solid #eef0f2;
+    border-radius: 999px;
+    padding: 4px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.history-tag:hover {
+    color: var(--brand-primary);
+    border-color: #c3d9f3;
+    background: var(--brand-primary-soft);
+}
+.history-empty {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #9ca3af;
+}
+.skeleton-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 12px;
+}
+.empty-wrap {
+    background: #fff;
+    border: 1px solid #eef0f2;
+    border-radius: 12px;
+    padding: 30px 20px 40px;
 }
 .pagination-wrap {
     display: flex;
     justify-content: center;
     margin-top: 20px;
 }
-.loading-text {
-    text-align: center;
-    color: #999;
-    padding: 20px;
+@media (max-width: 600px) {
+    .search-inner {
+        padding: 14px 12px 40px;
+    }
 }
 </style>

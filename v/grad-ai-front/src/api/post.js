@@ -27,6 +27,23 @@ export function addPost(data) {
         data
     })
 }
+export function updatePost(postId, data) {
+    return request({
+        url: `/post/${postId}`,
+        method: 'put',
+        data
+    })
+}
+export function uploadImage(formData) {
+    return request({
+        url: '/upload/image',
+        method: 'post',
+        data: formData,
+        headers: {
+            'Content-Type': 'multipart/form-data'
+        }
+    })
+}
 export function getMyPosts(params) {
     return request({
         url: '/post/my',
@@ -46,9 +63,10 @@ export function searchPosts(params) {
 }
 
 // 新增接口
-export function getPostsByUser(userId) {
+export function getPostsByUser(userId, params) {
     return request({
         url: `/post/user/${userId}`,
-        method: 'get'
+        method: 'get',
+        params
     })
 }

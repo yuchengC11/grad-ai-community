@@ -1,74 +1,95 @@
 <template>
     <div class="chat-page">
-        <div class="chat-sidebar">
-            <h3>消息</h3>
-            <div class="search-user">
-                <el-input
-                    v-model="searchKeyword"
-                    placeholder="搜索用户..."
-                    size="small"
-                    clearable
-                    @keyup.enter="searchUser"
-                >
-                    <template #append>
-                        <el-button @click="searchUser">搜索</el-button>
-                    </template>
-                </el-input>
-            </div>
-            <div v-for="contact in contactList" :key="contact.id" class="contact-item" @click="selectContact(contact)">
-                <el-avatar :size="36" :src="contact.avatar">{{ contact.nickname?.charAt(0) }}</el-avatar>
-                <span class="contact-name">{{ contact.nickname }}</span>
-                <el-badge v-if="contact.unreadCount" :value="contact.unreadCount" class="badge" />
-            </div>
-            <el-empty v-if="!contactList.length && !loading" description="暂无联系人" />
-        </div>
+        <div class="chat-shell">
+            <aside class="panel chat-sidebar">
+                <div class="sidebar-head">
+                    <h2>消息</h2>
+                </div>
+                <div class="search-user">
+                    <el-input
+                        v-model="searchKeyword"
+                        placeholder="搜索用户"
+                        clearable
+                        @keyup.enter="searchUser"
+                    >
+                        <template #prefix>
+                            <el-icon><Search /></el-icon>
+                        </template>
+                    </el-input>
+                </div>
+                <div class="contact-list">
+                    <div
+                        v-for="contact in contactList"
+                        :key="contact.id"
+                        class="contact-item"
+                        :class="{ active: currentContact && currentContact.id === contact.id }"
+                        @click="selectContact(contact)"
+                    >
+                        <el-avatar :size="34" :src="contact.avatar || undefined" class="contact-avatar">
+                            {{ (contact.nickname || '友').charAt(0) }}
+                        </el-avatar>
+                        <span class="contact-name">{{ contact.nickname || '未命名用户' }}</span>
+                        <span v-if="contact.unreadCount" class="unread-pill">{{ contact.unreadCount }}</span>
+                    </div>
+                    <el-empty v-if="!contactList.length && !loading" description="暂无联系人" :image-size="72" />
+                </div>
+            </aside>
 
-        <div class="chat-main" v-if="currentContact">
-            <div class="chat-header">
-                <div class="header-left" @click="goToProfile" style="cursor:pointer">
-                    <el-avatar :size="32" :src="currentContact.avatar">{{ currentContact.nickname?.charAt(0) }}</el-avatar>
-                    <span class="contact-name">{{ currentContact.nickname }}</span>
+            <main v-if="currentContact" class="panel chat-main">
+                <header class="chat-header">
+                    <div class="header-left" @click="goToProfile">
+                        <el-avatar :size="32" :src="currentContact.avatar || undefined" class="contact-avatar">
+                            {{ (currentContact.nickname || '友').charAt(0) }}
+                        </el-avatar>
+                        <span class="contact-name">{{ currentContact.nickname }}</span>
+                    </div>
+                    <el-button text size="small" @click="goToProfile">查看主页</el-button>
+                </header>
+
+                <div class="messages" ref="messagesRef">
+                    <div
+                        v-for="msg in messages"
+                        :key="msg.id"
+                        class="msg"
+                        :class="Number(msg.fromUserId) === currentUserId ? 'self' : 'other'"
+                    >
+                        <div class="bubble">{{ msg.content }}</div>
+                        <div class="time">{{ formatTime(msg.createTime) }}</div>
+                    </div>
+                    <div v-if="loadingMessages" class="loading-text">加载消息中…</div>
+                    <el-empty
+                        v-if="!messages.length && !loadingMessages"
+                        description="还没有消息，打个招呼吧"
+                        :image-size="82"
+                    />
                 </div>
-                <div>
-                    <el-button type="text" @click="goToProfile">查看主页</el-button>
-                    <el-button type="text" @click="addFriendFromChat" v-if="!isFriend && !isSelf">➕ 加好友</el-button>
+
+                <div class="input-area">
+                    <el-input
+                        v-model="inputText"
+                        placeholder="输入消息，回车发送"
+                        maxlength="500"
+                        @keyup.enter="sendMessage"
+                    />
+                    <el-button type="primary" :loading="sending" @click="sendMessage">发送</el-button>
                 </div>
-            </div>
-            <div class="messages" ref="messagesRef">
-                <div
-                    v-for="msg in messages"
-                    :key="msg.id"
-                    class="msg"
-                    :class="Number(msg.fromUserId) === currentUserId ? 'self' : 'other'"
-                >
-                    <div class="bubble">{{ msg.content }}</div>
-                    <div class="time">{{ msg.createTime?.replace('T', ' ') }}</div>
-                </div>
-                <div v-if="loadingMessages" class="loading-text">加载消息中...</div>
-                <el-empty v-if="!messages.length && !loadingMessages" description="暂无消息，开始聊天吧" />
-            </div>
-            <div class="input-area">
-                <el-input
-                    v-model="inputText"
-                    placeholder="输入消息..."
-                    @keyup.enter="sendMessage"
-                    maxlength="500"
-                    show-word-limit
-                />
-                <el-button type="primary" @click="sendMessage" :loading="sending">发送</el-button>
-            </div>
+            </main>
+
+            <main v-else class="panel chat-main empty-chat">
+                <el-empty description="选择联系人或搜索用户开始聊天" />
+            </main>
         </div>
-        <el-empty v-else description="选择联系人或搜索用户开始聊天" />
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, computed, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getFriendList, addFriend, getFriendStatus } from '@/api/friend'
-import { getConversation, sendMessage as sendMsg, markAsRead, getChatList } from '@/api/chat'
+import { Search } from '@element-plus/icons-vue'
+import { getChatList, getConversation, markAsRead, sendMessage as sendMsg } from '@/api/chat'
 import { getUserById, searchUsers } from '@/api/user'
+import { formatTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,11 +105,9 @@ const loading = ref(false)
 const loadingMessages = ref(false)
 const sending = ref(false)
 const searchKeyword = ref('')
-const isFriend = ref(false)
-const isSelf = computed(() => currentContact.value?.id === currentUserId)
 
 const goToProfile = () => {
-    if (currentContact.value && currentContact.value.id) {
+    if (currentContact.value?.id) {
         router.push(`/user/${currentContact.value.id}`)
     } else {
         ElMessage.warning('用户信息不完整')
@@ -100,11 +119,7 @@ const loadContacts = async () => {
     try {
         const res = await getChatList()
         contactList.value = res.data || []
-        if (!contactList.value.length) {
-            const friendRes = await getFriendList()
-            contactList.value = friendRes.data || []
-        }
-    } catch (e) {
+    } catch {
         ElMessage.error('加载联系人失败')
     } finally {
         loading.value = false
@@ -112,20 +127,14 @@ const loadContacts = async () => {
 }
 
 const selectContact = async (contact) => {
-    if (!contact || !contact.id) {
+    if (!contact?.id) {
         ElMessage.warning('联系人信息无效')
         return
     }
     currentContact.value = contact
-    try {
-        const res = await getFriendStatus(contact.id)
-        isFriend.value = res.data === 'accepted'
-    } catch {
-        isFriend.value = false
-    }
     await markAsRead(contact.id)
     await loadMessages()
-    const item = contactList.value.find(c => c.id === contact.id)
+    const item = contactList.value.find((c) => c.id === contact.id)
     if (item) item.unreadCount = 0
 }
 
@@ -134,15 +143,13 @@ const loadMessages = async () => {
     loadingMessages.value = true
     try {
         const res = await getConversation(currentContact.value.id, { pageNum: 1, pageSize: 50 })
-        messages.value = (res.data.records || []).sort((a, b) => {
-            return new Date(a.createTime) - new Date(b.createTime)
-        })
+        messages.value = (res.data?.records || []).sort(
+            (a, b) => new Date(a.createTime) - new Date(b.createTime)
+        )
         nextTick(() => {
-            if (messagesRef.value) {
-                messagesRef.value.scrollTop = messagesRef.value.scrollHeight
-            }
+            if (messagesRef.value) messagesRef.value.scrollTop = messagesRef.value.scrollHeight
         })
-    } catch (e) {
+    } catch {
         ElMessage.error('加载消息失败')
     } finally {
         loadingMessages.value = false
@@ -161,15 +168,13 @@ const sendMessage = async () => {
             content: text,
             createTime: new Date().toISOString()
         })
-        const item = contactList.value.find(c => c.id === currentContact.value.id)
+        const item = contactList.value.find((c) => c.id === currentContact.value.id)
         if (item) {
             item.lastContent = text
             item.lastTime = new Date().toISOString()
         }
         nextTick(() => {
-            if (messagesRef.value) {
-                messagesRef.value.scrollTop = messagesRef.value.scrollHeight
-            }
+            if (messagesRef.value) messagesRef.value.scrollTop = messagesRef.value.scrollHeight
         })
     } catch (e) {
         ElMessage.error(e.message || '发送失败')
@@ -187,30 +192,17 @@ const searchUser = async () => {
     try {
         const res = await searchUsers(keyword)
         const users = res.data || []
-        if (users.length === 0) {
+        if (!users.length) {
             ElMessage.info('未找到用户')
             return
         }
-        const existingIds = contactList.value.map(c => c.id)
+        const existingIds = contactList.value.map((c) => c.id)
         for (const user of users) {
-            if (!existingIds.includes(user.id)) {
-                contactList.value.unshift(user)
-            }
+            if (!existingIds.includes(user.id)) contactList.value.unshift(user)
         }
         selectContact(users[0])
-    } catch (e) {
+    } catch {
         ElMessage.error('搜索失败')
-    }
-}
-
-const addFriendFromChat = async () => {
-    if (!currentContact.value) return
-    try {
-        const res = await addFriend(currentContact.value.id)
-        ElMessage.success(res.msg || '好友请求已发送')
-        isFriend.value = true
-    } catch (e) {
-        ElMessage.error(e.message || '操作失败')
     }
 }
 
@@ -220,26 +212,23 @@ const initFromQuery = async () => {
     try {
         const res = await getUserById(to)
         const user = res.data
-        if (!user || !user.id) {
+        if (!user?.id) {
             ElMessage.error('用户不存在')
             return
         }
-        const exists = contactList.value.find(c => c.id === user.id)
-        if (!exists) {
+        if (!contactList.value.find((c) => c.id === user.id)) {
             contactList.value.unshift(user)
         }
         await selectContact(user)
-    } catch (e) {
+    } catch {
         ElMessage.error('用户不存在')
     }
 }
 
 watch(
     () => route.query.to,
-    (newVal) => {
-        if (newVal) {
-            initFromQuery()
-        }
+    (value) => {
+        if (value) initFromQuery()
     }
 )
 
@@ -250,91 +239,113 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 确保 marked 生成的 HTML 有正确排版 */
-.ai-response {
-    line-height: 1.8;
-    font-size: 14px;
-    color: #333;
-}
-.ai-response h3, .ai-response h4 {
-    color: #409eff;
-    margin: 12px 0 8px;
-}
-.ai-response ol, .ai-response ul {
-    padding-left: 20px;
-    margin: 8px 0;
-}
-.ai-response li {
-    margin: 6px 0;
-}
-.ai-response p {
-    margin: 8px 0;
-}
 .chat-page {
+    background: #f6f7f9;
+}
+.chat-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 16px 20px;
+    height: calc(100vh - 60px);
     display: flex;
-    height: calc(100vh - 64px);
-    background: #f5f7fa;
+    gap: 14px;
 }
 
 .chat-sidebar {
-    width: 280px;
-    background: #fff;
-    border-right: 1px solid #eee;
-    padding: 12px;
-    overflow-y: auto;
+    width: 268px;
     flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
-.chat-sidebar h3 {
-    margin: 0 0 12px 0;
+.sidebar-head {
+    padding: 16px 16px 10px;
+}
+.sidebar-head h2 {
     font-size: 16px;
+    font-weight: 600;
+    color: #111827;
 }
 .search-user {
-    margin-bottom: 12px;
-    display: flex;
-    gap: 8px;
+    padding: 0 12px 10px;
 }
-.search-user .el-input {
+.search-user :deep(.el-input__wrapper) {
+    border-radius: 999px;
+    background: #f6f7f9;
+    box-shadow: none;
+    border: 1px solid #eef0f2;
+}
+.contact-list {
     flex: 1;
+    overflow-y: auto;
+    padding: 0 8px 10px;
 }
 .contact-item {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 12px;
+    padding: 9px 10px;
+    border-radius: 10px;
     cursor: pointer;
-    border-radius: 6px;
     transition: background 0.2s;
-    position: relative;
 }
 .contact-item:hover {
-    background: #f0f2f5;
+    background: #f6f7f9;
 }
-.contact-item .contact-name {
+.contact-item.active {
+    background: var(--brand-primary-soft);
+}
+.contact-avatar {
+    flex-shrink: 0;
+    background: #e6effb;
+    color: var(--brand-primary);
+    font-weight: 600;
+    font-size: 13px;
+}
+.contact-name {
     flex: 1;
+    min-width: 0;
+    font-size: 13.5px;
+    color: #1f2937;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.badge {
-    margin-left: auto;
+.contact-item.active .contact-name {
+    color: var(--brand-primary);
+    font-weight: 500;
+}
+.unread-pill {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 .chat-main {
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: #fff;
-    margin: 12px;
-    border-radius: 12px;
-    overflow: hidden;
     min-width: 0;
+    overflow: hidden;
+}
+.empty-chat {
+    align-items: center;
+    justify-content: center;
 }
 .chat-header {
-    padding: 12px 16px;
-    border-bottom: 1px solid #eee;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid #f3f4f6;
     flex-shrink: 0;
 }
 .header-left {
@@ -345,62 +356,90 @@ onMounted(async () => {
 }
 .header-left .contact-name {
     font-weight: 600;
+    color: #111827;
+    flex: none;
 }
 .messages {
     flex: 1;
-    padding: 16px;
+    padding: 18px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
+    background: #fafbfc;
 }
 .msg {
-    margin-bottom: 12px;
     display: flex;
     flex-direction: column;
-    max-width: 70%;
+    max-width: 72%;
+    margin-bottom: 14px;
 }
 .msg.self {
     align-self: flex-end;
+    align-items: flex-end;
 }
 .msg.other {
     align-self: flex-start;
 }
 .bubble {
-    padding: 8px 14px;
-    border-radius: 16px;
+    padding: 9px 14px;
+    border-radius: 12px;
     font-size: 14px;
+    line-height: 1.6;
     word-break: break-word;
 }
 .msg.self .bubble {
-    background: #409eff;
+    background: var(--brand-primary);
     color: #fff;
-    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
 }
 .msg.other .bubble {
-    background: #f0f0f0;
-    color: #333;
-    border-top-left-radius: 4px;
+    background: #fff;
+    color: #1f2937;
+    border: 1px solid #eef0f2;
+    border-bottom-left-radius: 4px;
 }
 .time {
-    font-size: 12px;
-    color: #999;
     margin-top: 4px;
-    padding: 0 8px;
+    padding: 0 4px;
+    font-size: 11.5px;
+    color: #9ca3af;
 }
 .input-area {
     display: flex;
-    gap: 8px;
+    gap: 10px;
     padding: 12px 16px;
-    border-top: 1px solid #eee;
-    background: #fafafa;
+    border-top: 1px solid #f3f4f6;
+    background: #fff;
     flex-shrink: 0;
 }
 .input-area .el-input {
     flex: 1;
 }
+.input-area :deep(.el-input__wrapper) {
+    border-radius: 999px;
+    background: #f6f7f9;
+    box-shadow: none;
+    border: 1px solid #eef0f2;
+}
 .loading-text {
     text-align: center;
-    color: #999;
-    padding: 20px;
+    color: #9ca3af;
+    font-size: 13px;
+    padding: 16px;
+}
+
+@media (max-width: 760px) {
+    .chat-shell {
+        height: auto;
+        flex-direction: column;
+        padding: 12px;
+    }
+    .chat-sidebar {
+        width: 100%;
+        max-height: 240px;
+    }
+    .chat-main {
+        height: 60vh;
+    }
 }
 </style>

@@ -15,11 +15,11 @@ public class AiChatController {
     @Resource
     private AiPostService aiPostService;
 
-    @PostMapping("/ai/chat")
+    @PostMapping("/ai/chat")//普通对话——一次返回完整答案
     public Result<String> chat(@RequestBody @Valid ChatRequest request) {
         return aiPostService.chat(request.getQuestion(), request.getHistory(), request.getPersona());
     }
-    @PostMapping("/ai/stream")
+    @PostMapping("/ai/stream")//SSE流式：边生成边推给前端
     public SseEmitter streamChat(@RequestBody @Valid ChatRequest request) {
         return aiPostService.streamChat(
                 request.getQuestion(),

@@ -32,40 +32,21 @@ public class AiPostServiceImpl implements AiPostService {
     @Resource
     private AiPostService selfProxy;
 
-    private static final String SYSTEM_BASE =
-            "你是一位专业、严谨的毕业生互助社区AI顾问。回答时必须遵循以下格式：\n\n" +
-                    "【核心建议】\n用2-3句话给出最直接、可落地的核心观点。\n\n" +
-                    "【详细分析】\n分点说明，用\"1.\"、\"2.\"、\"3.\"编号。每一点包含：具体做法 + 实际例子。\n\n" +
-                    "【行动清单】\n列出3条今天就能执行的具体行动步骤。\n\n" +
-                    "【注意事项】\n提醒1-2个常见误区。\n\n" +
-                    "规则：\n" +
-                    "- 禁止使用\"|\"、未闭合的\"**\"、乱码符号拼接内容\n" +
-                    "- 禁止直接堆砌关键词，必须组织成通顺的中文段落\n" +
-                    "- 每段话必须语义完整、标点正确\n" +
-                    "- 总字数控制在300-500字\n";
-
-    private static final Map<String, String> PERSONA_PROMPT;
-
-    static {
-        Map<String, String> map = new HashMap<>();
-        map.put("employment", SYSTEM_BASE + "\n当前场景：就业建议。重点分析目标岗位、简历优化、面试准备、薪资谈判。");
-        map.put("postgraduate", SYSTEM_BASE + "\n当前场景：考研经验。重点分析院校选择、复习规划、专业课重点、心态调整。");
-        map.put("civil", SYSTEM_BASE + "\n当前场景：考公备考。重点分析岗位筛选、行测技巧、申论写作、面试策略。");
-        map.put("job", SYSTEM_BASE + "\n当前场景：求职感悟。重点分析职场适应、人际关系、技能提升、职业规划。");
-        map.put("default", SYSTEM_BASE + "\n当前场景：通用问答。针对毕业生的学习、生活、职业发展给出建议。");
-        PERSONA_PROMPT = java.util.Collections.unmodifiableMap(map);
-    }
-
     @Override
     public Result<String> generatePostSummary(Long postId) {
         Post post = postService.getById(postId);
         if (post == null) {
             return Result.fail(400, "帖子不存在");
         }
-        String prompt = "请对求职社区帖子生成100字以内精简摘要，只输出摘要正文，不要多余解释、符号：帖子标题："
-                + post.getTitle() + "；帖子正文：" + post.getContent();
+        String content = post.getContent() == null ? "" : post.getContent().trim();
+        String title = post.getTitle() == null ? "" : post.getTitle().trim();
+        // 正文过短时直接给出固定回答，避免模型自行脑补内容
+        if (content.length() < 15) {
+            return Result.success("原文内容较少，暂无足够信息总结。");
+        }
+        String prompt = "帖子标题：" + title + "\n帖子正文：" + content;
         try {
-            String res = dashScopeClient.chatCompletion(prompt, null, null, null);
+            String res = dashScopeClient.chatCompletion(prompt, null, "summary", null);
             return Result.success(res);
         } catch (AiException e) {
             log.warn("AI总结降级, postId={}: {}", postId, e.getMessage());
@@ -82,10 +63,11 @@ public class AiPostServiceImpl implements AiPostService {
         if (post == null) {
             return Result.fail(400, "帖子不存在");
         }
-        String fullPrompt = "根据帖子内容生成80字以内友好社区评论，严格遵守用户要求：帖子【"
-                + post.getTitle() + "】" + post.getContent() + " 用户需求：" + prompt;
+        String content = post.getContent() == null ? "" : post.getContent().trim();
+        String fullPrompt = "帖子标题：" + post.getTitle() + "\n帖子正文：" + content
+                + "\n\n用户对这条评论的要求：" + (prompt == null || prompt.trim().isEmpty() ? "写一条友好、切题的评论" : prompt);
         try {
-            String res = dashScopeClient.chatCompletion(fullPrompt, null, null, null);
+            String res = dashScopeClient.chatCompletion(fullPrompt, null, "comment", null);
             return Result.success(res);
         } catch (AiException e) {
             log.warn("AI评论降级, postId={}: {}", postId, e.getMessage());
@@ -116,38 +98,38 @@ public class AiPostServiceImpl implements AiPostService {
 
     @Override
     public SseEmitter streamChat(String question, List<Map<String, String>> history, String persona) {
-        SseEmitter emitter = new SseEmitter(120000L);
+        SseEmitter emitter = new SseEmitter(120000L);//长连接，2分钟超时
         // 通过 selfProxy（代理对象）调用，@Async 才会生效
         // 不能写 this.doStreamChat(...)，那样是内部调用，不走代理
-        selfProxy.doStreamChat(emitter, question, history, persona);
+        selfProxy.doStreamChat(emitter, question, history, persona);//关键：用代理对象调用
         return emitter;
     }
 
-    @Async("aiExecutor")
+    @Async("aiExecutor")//异步线程池执行
     public void doStreamChat(SseEmitter emitter, String question,
                              List<Map<String, String>> history, String persona) {
         try {
             String fullPrompt = buildPrompt(question, persona);
             dashScopeClient.chatCompletion(
                     fullPrompt, history, persona,
-                    (chunk) -> {
+                    (chunk) -> {     //每个流式分片回调
                         try {
                             String cleanChunk = chunk.replaceAll("[`•◆▶]+", "");
-                            emitter.send(SseEmitter.event().data(cleanChunk));
+                            emitter.send(SseEmitter.event().data(cleanChunk));//推给前端
                         } catch (IOException e) {
                             log.warn("SSE发送失败，客户端可能已断开: {}", e.getMessage());
                             emitter.completeWithError(e);
                         }
                     }
             );
-            emitter.send(SseEmitter.event().data("[DONE]"));
+            emitter.send(SseEmitter.event().data("[DONE]"));//结束标记
             emitter.complete();
         } catch (AiException e) {
             log.warn("AI流式降级: {}", e.getMessage());
             safeSendAndComplete(emitter, "AI服务繁忙，请稍后再试");
         } catch (RejectedExecutionException e) {
             log.warn("AI线程池拒绝，触发限流: {}", e.getMessage());
-            safeSendAndComplete(emitter, "AI服务繁忙，请稍后再试");
+            safeSendAndComplete(emitter, "AI服务繁忙，请稍后再试");//降级也要把错误推给前端
         } catch (Exception e) {
             log.error("AI流式系统异常", e);
             emitter.completeWithError(e);
@@ -164,30 +146,21 @@ public class AiPostServiceImpl implements AiPostService {
     }
 
     private String buildPrompt(String question, String persona) {
-        String system = PERSONA_PROMPT.getOrDefault(persona, PERSONA_PROMPT.get("default"));
-        return system + "\n\n用户问题：" + question + "\n\n请严格按上述格式回答：";
+        // 回答风格与人格设定统一由 DashScopeClient 的 system prompt 负责，这里只传问题本身
+        return "用户问题：" + question;
     }
 
     private String cleanAiResponse(String text) {
         if (text == null || text.trim().isEmpty()) {
-            return "抱歉，AI没有返回有效内容，请重试。";
+            return "抱歉，AI 没有返回有效内容，请重试。";
         }
-        text = text.replaceAll("[`•◆▶]+", "");
-        long starCount = text.chars().filter(ch -> ch == '*').count();
-        if (starCount % 2 != 0) {
-            text = text.replace("**", "");
-        }
-        if (text.split("\\|").length > 6) {
-            text = text.replace("|", "，");
-        }
-        text = text.replaceAll("\n{3,}", "\n\n");
-        text = text.replaceAll("(?m)^\\s+|\\s+$", "");
-        if (text.length() < 10 || text.split("\\|").length > 8) {
-            return "【核心建议】\n建议先明确你的具体目标，这样我能给出更精准的建议。\n\n" +
-                    "【行动清单】\n1. 补充你的背景信息（学校、专业、年级）\n" +
-                    "2. 描述你目前的困惑\n" +
-                    "3. 提出一个具体的、可回答的问题";
-        }
-        return text.trim();
+        // 只做基础清理：保留 Markdown 标记并修正常见排版问题，正文本身不删改
+        String cleaned = text.trim()
+                .replaceAll("\r\n", "\n")
+                .replaceAll("\n{3,}", "\n\n");
+        // 模型有时把列表/注意写在结论同一行，这里拆行，保证前端 Markdown 能正确渲染
+        cleaned = cleaned.replaceAll("([。！？；])\\s*-\\s+", "$1\n\n- ");
+        cleaned = cleaned.replaceAll("([。！？；])\\s*注意[：:]", "$1\n\n注意：");
+        return cleaned;
     }
 }

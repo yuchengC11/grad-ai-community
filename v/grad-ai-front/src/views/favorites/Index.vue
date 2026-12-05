@@ -1,43 +1,39 @@
 <template>
-    <div class="favorites-page">
+    <div class="page-container">
         <div class="page-header">
-            <h2>我的收藏</h2>
+            <h1 class="page-title">我的收藏</h1>
+            <p class="page-desc">共 {{ total }} 篇收藏的帖子</p>
         </div>
 
-        <div class="post-list">
-            <div
-                class="post-card"
-                v-for="item in list"
-                :key="item.id"
-                @click="$router.push(`/post/detail/${item.id}`)"
-            >
-                <div class="post-title">{{ item.title }}</div>
-                <div class="post-desc">{{ item.content?.slice(0, 60) }}...</div>
-                <div class="post-footer">
-                    <span class="author">{{ item.nickname || '匿名' }}</span>
-                    <span>{{ item.createTime?.replace('T', ' ') }}</span>
-                    <span class="like">❤️ {{ item.likeCount || 0 }}</span>
-                    <span>💬 {{ item.commentCount || 0 }}</span>
-                </div>
+        <template v-if="loading">
+            <div v-for="i in 3" :key="i" class="skeleton-card">
+                <el-skeleton :rows="3" animated />
             </div>
-            <el-empty v-if="!list.length && !loading" description="暂无收藏" />
-        </div>
+        </template>
+        <template v-else>
+            <PostCard v-for="item in list" :key="item.id" :post="item" />
+            <div v-if="!list.length" class="empty-panel panel">
+                <el-empty description="还没有收藏的帖子" :image-size="82" />
+            </div>
+        </template>
 
-        <div class="pagination-wrap" v-if="total > 0">
+        <div v-if="total > pageSize" class="pagination-wrap">
             <el-pagination
                 v-model:current-page="pageNum"
-                v-model:page-size="pageSize"
+                :page-size="pageSize"
                 :total="total"
                 layout="prev, pager, next"
-                @current-change="getList"
+                background
+                @current-change="handlePageChange"
             />
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onActivated, onBeforeUnmount } from 'vue'
+import { onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import PostCard from '@/components/PostCard.vue'
 import { getFavorites } from '@/api/favorite'
 
 const list = ref([])
@@ -47,92 +43,54 @@ const pageSize = ref(10)
 const loading = ref(false)
 
 const getList = async (force = false) => {
-    // 如果不是强制刷新，且没有标记，且已有数据，就跳过（避免重复请求）
     if (!force && list.value.length > 0) return
-
     loading.value = true
     try {
         const res = await getFavorites({ pageNum: pageNum.value, pageSize: pageSize.value })
-        list.value = res.data.records || []
-        total.value = res.data.total || 0
-        // 刷新成功后清除标记
+        list.value = res.data?.records || []
+        total.value = res.data?.total || 0
         sessionStorage.removeItem('favorites_need_refresh')
-    } catch (e) {
+    } catch {
         ElMessage.error('加载收藏失败')
+        list.value = []
+        total.value = 0
     } finally {
         loading.value = false
     }
 }
 
-// 页面挂载时刷新（首次进入、浏览器返回都会走这里）
-onMounted(() => {
-    getList(true)
-    // 兜底：监听页面可见性变化（浏览器返回/切换标签页）
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-})
-
-// 如果被 keep-alive 缓存，返回时走这里
-onActivated(() => {
-    getList(true)
-})
-
-// 清理事件监听
-onBeforeUnmount(() => {
-    document.removeEventListener('visibilitychange', handleVisibilityChange)
-})
-
 const handleVisibilityChange = () => {
-    // 页面重新可见时，如果有标记就刷新
     if (!document.hidden && sessionStorage.getItem('favorites_need_refresh') === '1') {
         getList(true)
     }
 }
+
+// 翻页时忽略缓存逻辑，强制刷新
+const handlePageChange = () => {
+    getList(true)
+}
+
+onMounted(() => {
+    getList(true)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+onActivated(() => getList(true))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', handleVisibilityChange))
 </script>
 
 <style scoped>
-.favorites-page {
-    padding: 16px;
-    background: #f5f7fa;
-    min-height: 100vh;
-}
-.page-header {
-    margin-bottom: 16px;
-}
-.page-header h2 {
-    font-size: 20px;
-    color: #333;
-}
-.post-card {
+.skeleton-card {
     background: #fff;
-    border-radius: 8px;
-    padding: 16px;
-    margin-bottom: 12px;
-    cursor: pointer;
-}
-.post-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 8px;
-}
-.post-desc {
-    color: #666;
-    font-size: 14px;
-    line-height: 1.5;
+    border-radius: 12px;
+    padding: 20px;
     margin-bottom: 12px;
 }
-.post-footer {
-    display: flex;
-    gap: 16px;
-    font-size: 12px;
-    color: #999;
-}
-.author {
-    color: #409eff;
+.empty-panel {
+    padding: 26px 20px 36px;
 }
 .pagination-wrap {
     display: flex;
     justify-content: center;
-    margin: 20px 0;
+    margin-top: 20px;
 }
 </style>

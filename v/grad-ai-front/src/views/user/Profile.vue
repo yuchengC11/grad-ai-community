@@ -1,168 +1,227 @@
 <template>
-    <div class="user-profile">
-        <div v-if="loading" class="loading">加载中...</div>
-        <div v-else-if="userInfo">
-            <div class="user-card">
-                <el-avatar :size="80" class="avatar" :src="userInfo.avatar || ''">
-                    {{ userInfo.nickname?.charAt(0) || 'U' }}
+    <div class="page-container profile-page">
+        <div v-if="loading" class="panel loading-panel">
+            <el-skeleton :rows="4" animated />
+        </div>
+
+        <template v-else-if="userInfo">
+            <section class="panel user-card">
+                <el-avatar :size="76" :src="userInfo.avatar || undefined" class="avatar">
+                    {{ (userInfo.nickname || 'U').charAt(0) }}
                 </el-avatar>
                 <div class="user-detail">
-                    <h2>{{ userInfo.nickname }}</h2>
-                    <p>{{ userInfo.school || '未设置' }} · {{ userInfo.major || '未设置' }}</p>
-                    <div class="actions">
-<!--                        <el-button-->
-<!--                            v-if="!isSelf"-->
-<!--                            type="primary"-->
-<!--                            size="small"-->
-<!--                            @click="handleAddFriend"-->
-<!--                            :loading="friendLoading"-->
-<!--                            :disabled="friendStatus === 'accepted'"-->
-<!--                        >-->
-<!--                            {{ friendButtonText }}-->
-<!--                        </el-button>-->
+                    <h1 class="nickname">{{ userInfo.nickname || '未命名用户' }}</h1>
+                    <p class="user-sub">
+                        <span>{{ userInfo.school || '未设置学校' }}</span>
+                        <span class="dot">·</span>
+                        <span>{{ userInfo.major || '未设置专业' }}</span>
+                    </p>
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span class="stat-value">{{ stats.postCount || 0 }}</span>
+                            <span class="stat-label">帖子</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value">{{ stats.totalLikes || 0 }}</span>
+                            <span class="stat-label">获赞</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value">{{ stats.commentCount || 0 }}</span>
+                            <span class="stat-label">评论</span>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="!isSelf" class="card-actions">
+                    <el-button type="primary" plain class="chat-btn" @click="goToChat">发私信</el-button>
+                    <el-button v-if="canReportUser" plain class="chat-btn report-btn" @click="openReport">举报</el-button>
+                </div>
+                <el-button
+                    v-else
+                    plain
+                    class="chat-btn"
+                    @click="$router.push('/mine')"
+                >编辑资料</el-button>
+            </section>
 
-                        <template v-if="!isSelf">
-                            <el-button
-                                v-if="friendStatus === 'accepted'"
-                                type="danger"
-                                size="small"
-                                @click="handleDeleteFriend"
-                            >
-                                删除好友
-                            </el-button>
-                            <el-button
-                                v-else
-                                type="primary"
-                                size="small"
-                                @click="handleAddFriend"
-                                :loading="friendLoading"
-                                :disabled="friendStatus === 'pending'"
-                            >
-                                {{ friendButtonText }}
-                            </el-button>
-                        </template>
-                        <el-button v-else type="info" size="small" disabled>这是你自己</el-button>
-                    </div>
-                </div>
+            <div class="section-head">
+                <h2 class="page-title">TA 的帖子</h2>
+                <span class="section-count">{{ total }} 篇</span>
             </div>
-            <div class="user-posts">
-                <h3>帖子</h3>
-                <div class="post-card" v-for="p in posts" :key="p.id" @click="$router.push(`/post/detail/${p.id}`)">
-                    <div class="post-title">{{ p.title }}</div>
-                    <div class="post-desc">{{ p.content?.slice(0, 60) }}...</div>
-                    <div class="post-footer">
-                        <span>❤️ {{ p.likeCount || 0 }}</span>
-                        <span>💬 {{ p.commentCount || 0 }}</span>
-                    </div>
+
+            <template v-if="postsLoading">
+                <div v-for="i in 2" :key="i" class="skeleton-card">
+                    <el-skeleton :rows="3" animated />
                 </div>
-                <el-empty v-if="!posts.length" description="暂无帖子" />
+            </template>
+            <template v-else>
+                <PostCard v-for="post in posts" :key="post.id" :post="post" />
+                <div v-if="!posts.length" class="empty-panel panel">
+                    <el-empty description="还没有发布帖子" :image-size="82" />
+                </div>
+            </template>
+
+            <div v-if="total > pageSize" class="pagination-wrap">
+                <el-pagination
+                    v-model:current-page="pageNum"
+                    :page-size="pageSize"
+                    :total="total"
+                    layout="prev, pager, next"
+                    background
+                    @current-change="loadPosts"
+                />
             </div>
+        </template>
+
+        <div v-else class="panel empty-panel">
+            <el-empty description="用户不存在" />
         </div>
-        <el-empty v-else description="用户不存在" />
+
+        <el-dialog v-model="reportVisible" title="举报用户" width="460px">
+            <el-form label-width="76px">
+                <el-form-item label="举报对象">
+                    <span class="report-target">{{ userInfo?.nickname || '该用户' }}</span>
+                </el-form-item>
+                <el-form-item label="举报原因">
+                    <el-select v-model="reportForm.reason" placeholder="请选择举报原因" class="report-select">
+                        <el-option v-for="reason in REPORT_REASONS" :key="reason" :label="reason" :value="reason" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="补充说明">
+                    <el-input
+                        v-model="reportForm.detail"
+                        type="textarea"
+                        :rows="3"
+                        maxlength="500"
+                        show-word-limit
+                        placeholder="选填，补充具体情况，方便管理员核实"
+                        resize="none"
+                    />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="reportVisible = false">取消</el-button>
+                <el-button type="danger" :loading="reportSubmitting" @click="submitReportForm">提交举报</el-button>
+            </template>
+        </el-dialog>
     </div>
-
-
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getUserById } from '@/api/user'
-import { addFriend, getFriendStatus } from '@/api/friend'
+import PostCard from '@/components/PostCard.vue'
+import { getUserById, getUserStats } from '@/api/user'
 import { getPostsByUser } from '@/api/post'
-import { deleteFriend } from '@/api/friend'  // 如果后端接口不同，等会改
+import { submitReport } from '@/api/content'
+import { REPORT_REASONS, isAdminUser } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
+
 const userId = ref(route.params.id)
 const userInfo = ref(null)
+const stats = ref({})
 const posts = ref([])
+const total = ref(0)
+const pageNum = ref(1)
+const pageSize = ref(10)
 const loading = ref(false)
-const friendLoading = ref(false)
-const friendStatus = ref('')
+const postsLoading = ref(false)
 
 const currentUserId = localStorage.getItem('userId')
 const isSelf = computed(() => currentUserId && Number(currentUserId) === Number(userId.value))
+const isLoggedIn = computed(() => !!localStorage.getItem('token'))
+const isAdmin = isAdminUser()
+const canReportUser = computed(() => isLoggedIn.value && !isAdmin && !isSelf.value && !!userId.value)
 
-const handleDeleteFriend = async () => {
+// 举报用户
+const reportVisible = ref(false)
+const reportSubmitting = ref(false)
+const reportForm = reactive({ reason: '', detail: '' })
+
+const openReport = () => {
+    if (!isLoggedIn.value) {
+        ElMessage.warning('请先登录')
+        router.push({ path: '/login', query: { redirect: route.fullPath } })
+        return
+    }
+    reportForm.reason = ''
+    reportForm.detail = ''
+    reportVisible.value = true
+}
+
+const submitReportForm = async () => {
+    if (!reportForm.reason) {
+        ElMessage.warning('请选择举报原因')
+        return
+    }
+    reportSubmitting.value = true
     try {
-        await ElMessageBox.confirm('确定删除好友？删除后将无法继续聊天', '提示', {
-            confirmButtonText: '删除',
-            cancelButtonText: '取消',
-            type: 'warning'
+        const res = await submitReport({
+            targetType: 'USER',
+            targetId: userId.value,
+            reason: reportForm.reason,
+            detail: reportForm.detail
         })
-        await deleteFriend(userId.value)
-        ElMessage.success('已删除好友')
-        friendStatus.value = ''  // 状态重置
-    } catch (e) {
-        if (e !== 'cancel') {
-            ElMessage.error(e.message || '删除失败')
-        }
+        ElMessage.success(res.data || '举报已提交')
+        reportVisible.value = false
+    } catch {
+        // 错误提示已由请求拦截器统一处理
+    } finally {
+        reportSubmitting.value = false
     }
 }
 
+const goToChat = () => {
+    router.push({ path: '/chat', query: { to: userId.value } })
+}
 
-const friendButtonText = computed(() => {
-    if (friendStatus.value === 'accepted') return '已是好友'
-    if (friendStatus.value === 'pending') return '等待对方确认'
-    if (friendStatus.value === 'rejected') return '已拒绝'
-    return '加好友'
-})
+const loadStats = async () => {
+    try {
+        const res = await getUserStats(userId.value)
+        stats.value = res.data || {}
+    } catch {
+        stats.value = {}
+    }
+}
+
+const loadPosts = async () => {
+    postsLoading.value = true
+    try {
+        const res = await getPostsByUser(userId.value, {
+            pageNum: pageNum.value,
+            pageSize: pageSize.value
+        })
+        const data = res.data
+        posts.value = data?.records || data?.list || (Array.isArray(data) ? data : [])
+        total.value = data?.total ?? posts.value.length
+    } catch {
+        posts.value = []
+        total.value = 0
+    } finally {
+        postsLoading.value = false
+    }
+}
 
 const loadProfile = async () => {
     loading.value = true
     try {
-        // 1. 加载用户信息（这个成功）
-        const userRes = await getUserById(userId.value)
-        userInfo.value = userRes.data
-
-        // 2. 加载帖子（单独 try-catch，失败不影响页面）
-        try {
-            const postRes = await getPostsByUser(userId.value)
-            posts.value = postRes.data?.records || postRes.data?.list || postRes.data || []
-        } catch (postErr) {
-            console.error('帖子接口报错:', postErr)
-            posts.value = []
-        }
-
-        // 3. 查询好友状态
-        if (currentUserId && !isSelf.value) {
-            const statusRes = await getFriendStatus(userId.value)
-            friendStatus.value = statusRes.data || ''
-        }
+        const res = await getUserById(userId.value)
+        userInfo.value = res.data
+        loadStats()
+        loadPosts()
     } catch (e) {
-        console.error('用户信息加载失败:', e)
+        userInfo.value = null
         const errMsg = e?.message || ''
-        // 未登录被后端拦截时，引导登录而不是误报“用户不存在”
         if (errMsg.includes('未登录')) {
             ElMessage.warning('请先登录后查看用户主页')
             router.push({ path: '/login', query: { redirect: route.fullPath } })
-            return
+        } else {
+            ElMessage.error('加载用户信息失败')
         }
-        ElMessage.error('加载用户信息失败')
     } finally {
         loading.value = false
-    }
-}
-const handleAddFriend = async () => {
-    if (friendStatus.value === 'accepted') {
-        ElMessage.info('你们已经是好友了')
-        return
-    }
-    if (friendStatus.value === 'pending') {
-        ElMessage.info('已发送好友请求，请等待对方确认')
-        return
-    }
-    friendLoading.value = true
-    try {
-        const res = await addFriend(userId.value)
-        ElMessage.success(res.msg || '好友请求已发送')
-        friendStatus.value = 'pending'
-    } catch (e) {
-        ElMessage.error(e.message || '操作失败')
-    } finally {
-        friendLoading.value = false
     }
 }
 
@@ -170,61 +229,146 @@ onMounted(loadProfile)
 </script>
 
 <style scoped>
-.user-profile {
-    padding: 16px;
-    background: #f5f7fa;
-    min-height: 100vh;
-    max-width: 900px;   /* 最宽 900px */
-    margin: 0 auto;     /* 居中 */
-
+.profile-page {
+    max-width: 860px;
+}
+.loading-panel {
+    padding: 24px;
 }
 .user-card {
-    background: #fff;
-    border-radius: 12px;
-    padding: 24px;
     display: flex;
     align-items: center;
     gap: 20px;
-    margin-bottom: 20px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+}
+.user-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--brand-primary-soft);
+    opacity: 0.55;
+    pointer-events: none;
+}
+.avatar,
+.user-detail,
+.card-actions,
+.chat-btn {
+    position: relative;
 }
 .avatar {
     flex-shrink: 0;
+    background: var(--brand-primary-soft);
+    color: var(--brand-primary);
+    font-size: 26px;
+    font-weight: 600;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #d9e8f8;
 }
-.user-detail h2 {
-    margin: 0 0 4px 0;
+.user-detail {
+    flex: 1;
+    min-width: 0;
 }
-.user-detail p {
-    color: #666;
-    margin: 0 0 12px 0;
+.nickname {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111827;
+    margin-bottom: 5px;
 }
-.user-posts {
+.user-sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #6b7280;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.user-sub .dot {
+    color: #d1d5db;
+}
+.stats {
+    display: flex;
+    gap: 26px;
+}
+.stat-item {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+}
+.stat-value {
+    font-size: 16px;
+    font-weight: 600;
+    color: #111827;
+}
+.stat-label {
+    font-size: 12px;
+    color: #9ca3af;
+}
+.chat-btn {
+    flex-shrink: 0;
+    border-radius: 999px;
+    align-self: flex-start;
+}
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+.report-btn {
+    color: #b45309;
+}
+.report-target {
+    font-size: 14px;
+    font-weight: 500;
+    color: #111827;
+}
+.report-select {
+    width: 100%;
+}
+
+.section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 22px 2px 12px;
+}
+.section-count {
+    font-size: 12.5px;
+    color: #9ca3af;
+}
+.skeleton-card {
     background: #fff;
     border-radius: 12px;
-    padding: 16px;
+    padding: 20px;
+    margin-bottom: 12px;
 }
-.user-posts h3 {
-    margin-top: 0;
+.empty-panel {
+    padding: 26px 20px 36px;
 }
-.post-card {
-    padding: 12px 0;
-    border-bottom: 1px solid #f0f0f0;
-    cursor: pointer;
-}
-.post-card:last-child {
-    border-bottom: none;
-}
-.post-title {
-    font-weight: 600;
-}
-.post-desc {
-    color: #666;
-    font-size: 14px;
-    margin: 4px 0;
-}
-.post-footer {
+.pagination-wrap {
     display: flex;
-    gap: 16px;
-    font-size: 12px;
-    color: #999;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+@media (max-width: 640px) {
+    .user-card {
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 18px;
+    }
+    .chat-btn {
+        margin-left: 0;
+    }
+    .card-actions {
+        width: 100%;
+    }
+    .stats {
+        gap: 18px;
+    }
 }
 </style>

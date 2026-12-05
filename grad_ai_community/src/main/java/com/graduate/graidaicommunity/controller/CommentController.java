@@ -20,9 +20,24 @@ public class CommentController {
         return commentService.addComment(dto);
     }
 
-    //获取指定帖子的全部评论
+    //分页获取指定帖子的评论
     @GetMapping("/list")
-    public Result<?> list(@RequestParam Long postId) {
-        return commentService.getCommentList(postId);
+    public Result<?> list(@RequestParam Long postId,
+                          @RequestParam(defaultValue = "1") Integer pageNum,
+                          @RequestParam(defaultValue = "20") Integer pageSize) {
+        return commentService.getCommentList(postId, pageNum, pageSize);
+    }
+
+    //我的评论（分页）
+    @GetMapping("/my")
+    public Result<?> myComments(@RequestParam(defaultValue = "1") Integer pageNum,
+                                @RequestParam(defaultValue = "10") Integer pageSize) {
+        return commentService.getMyComments(pageNum, pageSize);
+    }
+
+    //删除自己的评论
+    @DeleteMapping("/{id}")
+    public Result<?> delete(@PathVariable Long id) {
+        return commentService.deleteMyComment(id);
     }
 }

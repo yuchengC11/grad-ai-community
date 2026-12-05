@@ -37,7 +37,7 @@ public class FavoriteServiceImpl extends ServiceImpl<FavoriteMapper, Favorite> i
 
     @Override
     public Result<?> toggleFavorite(Long postId) {
-        Post post = postService.getById(postId);
+        Post post = postService.getById(postId);//校验帖子
         if (post == null) {
             return Result.fail(400, "帖子不存在");
         }
@@ -45,6 +45,7 @@ public class FavoriteServiceImpl extends ServiceImpl<FavoriteMapper, Favorite> i
         Long userId = UserContext.getUserId();
         String favoriteKey = FAVORITE_KEY_PREFIX + postId;
 
+        //Lua原子切换redis Set
         Long result = redisUtil.toggleSetAtomic(favoriteKey, userId.toString());//返回1，加入收藏；返回0，取消；null=Redis 故障
 
         if (result == null) {

@@ -103,18 +103,6 @@ CREATE TABLE sys_favorite (
   UNIQUE KEY uk_user_post (user_id, post_id) COMMENT '防重复收藏'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
 
--- ---------------- 好友关系表（实体 Friend） ----------------
-DROP TABLE IF EXISTS friend;
-CREATE TABLE friend (
-  id          BIGINT NOT NULL AUTO_INCREMENT,
-  user_id     BIGINT   COMMENT '发起人 id',
-  friend_id   BIGINT   COMMENT '接收人 id',
-  status      INT      COMMENT '0 待接受 / 1 已接受 / 2 已拒绝',
-  create_time DATETIME COMMENT '创建时间',
-  update_time DATETIME COMMENT '更新时间',
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='好友关系表';
-
 -- ---------------- 私信表（实体 PrivateMessage） ----------------
 DROP TABLE IF EXISTS private_message;
 CREATE TABLE private_message (

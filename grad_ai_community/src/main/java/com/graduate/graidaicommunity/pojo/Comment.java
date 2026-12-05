@@ -18,5 +18,8 @@ public class Comment {
     private LocalDateTime createTime;
     @TableField(exist = false)//这个字段在数据库表里面不存在，只是业务临时使用，MyBatisPlus 不要去数据库映射这个列
     private String nickname;
+    /** 所属帖子标题，我的评论列表里回填 */
+    @TableField(exist = false)
+    private String postTitle;
     private Long parentId;
 }

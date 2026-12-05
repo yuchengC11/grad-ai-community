@@ -24,18 +24,17 @@ public class CommentCountSyncTask {
     private static final String COMMENT_COUNT_KEY_PREFIX = "post:comment:count:";
     private static final String COMMENT_COUNT_SYNC_KEY = "post:comment:sync";
 
-    @Scheduled(fixedDelay = 5000)
+    @Scheduled(fixedDelay = 5000)//上次执行完5秒后再执行
     @Transactional(rollbackFor = Exception.class)
     public void syncCommentCountToMySQL() {
-        Set<String> postIds = redisUtil.sMembers(COMMENT_COUNT_SYNC_KEY);
+        Set<String> postIds = redisUtil.sMembers(COMMENT_COUNT_SYNC_KEY);//打脏标记
         if (postIds == null || postIds.isEmpty()) {
             return;
         }
 
         for (String postIdStr : postIds) {
             Long postId = Long.valueOf(postIdStr);
-            String key = COMMENT_COUNT_KEY_PREFIX + postId;
-            String countStr = redisUtil.get(key);
+            String countStr = redisUtil.get(COMMENT_COUNT_KEY_PREFIX + postId);
             if (countStr != null) {
                 Post post = postService.getById(postId);
                 if (post != null) {
