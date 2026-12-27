@@ -41,6 +41,15 @@ export function updateUserRole(id, role) {
     })
 }
 
+/** 审核学生认证：approved=true 通过 / false 驳回 */
+export function reviewUserVerify(id, approved) {
+    return request({
+        url: `/admin/user/${id}/verify`,
+        method: 'put',
+        params: { approved }
+    })
+}
+
 // ==================== 公告管理 ====================
 
 export function getAdminAnnouncements(params) {

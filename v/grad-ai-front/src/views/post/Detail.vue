@@ -486,8 +486,9 @@ onMounted(() => {
 
 <style scoped>
 .detail-page {
-    background: #f6f7f9;
+    background: var(--c-bg-page);
     min-height: 100%;
+    transition: background var(--dur) var(--ease);
 }
 .detail-inner {
     max-width: 820px;
@@ -499,24 +500,27 @@ onMounted(() => {
 }
 .back-link {
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     cursor: pointer;
 }
 .back-link:hover {
     color: var(--brand-primary);
 }
 .detail-skeleton {
-    background: #fff;
-    border-radius: 14px;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-l);
     padding: 24px;
 }
 
 .detail-card,
 .comment-card {
-    background: #fff;
-    border: 1px solid #eef0f2;
-    border-radius: 14px;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-l);
     padding: 24px 26px;
+    box-shadow: var(--shadow-1);
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .comment-card {
     margin-top: 14px;
@@ -541,17 +545,17 @@ onMounted(() => {
     gap: 2px;
 }
 .author-name {
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 500;
-    color: #111827;
+    color: var(--c-text-1);
     cursor: pointer;
 }
 .author-name:hover {
     color: var(--brand-primary);
 }
 .post-time {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
 }
 .official-badge {
     flex-shrink: 0;
@@ -564,7 +568,7 @@ onMounted(() => {
 }
 .column-badge {
     margin-left: 6px;
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 20px;
     padding: 0 8px;
     border-radius: 6px;
@@ -575,42 +579,44 @@ onMounted(() => {
     background: var(--brand-green-soft);
 }
 .column-badge.kaoyan {
-    color: #1d4ed8;
-    background: #eff6ff;
+    color: var(--brand-primary);
+    background: var(--brand-primary-soft);
 }
 .column-badge.gongkao {
-    color: #b45309;
-    background: #fffbeb;
+    color: var(--c-warning);
+    background: color-mix(in srgb, var(--c-warning) 12%, transparent);
 }
 .column-badge.default {
-    color: #4b5563;
-    background: #f3f4f6;
+    color: var(--c-text-2);
+    background: var(--c-bg-soft);
 }
 .owner-actions,
 .chat-btn {
     margin-left: auto;
 }
 .delete-btn {
-    color: #ef4444;
+    color: var(--c-danger);
 }
 
 .post-title {
-    font-size: 24px;
+    font-size: var(--text-3xl);
     line-height: 1.4;
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
     margin-bottom: 8px;
+    letter-spacing: 0.2px;
 }
 .post-meta {
     display: flex;
     align-items: center;
     gap: 6px;
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
     margin-bottom: 14px;
+    font-variant-numeric: tabular-nums;
 }
 .post-meta .dot {
-    color: #d1d5db;
+    color: var(--c-border-strong);
 }
 
 .post-gallery {
@@ -622,16 +628,17 @@ onMounted(() => {
 .gallery-item {
     width: 100%;
     height: 200px;
-    border-radius: 10px;
+    border-radius: var(--radius-m);
     overflow: hidden;
-    background: #f3f4f6;
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-soft);
     cursor: zoom-in;
 }
 
 .post-content {
-    font-size: 15px;
-    line-height: 1.85;
-    color: #374151;
+    font-size: var(--text-lg);
+    line-height: 1.8;
+    color: var(--c-text-2);
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -645,15 +652,15 @@ onMounted(() => {
 .tag-chip {
     font-size: 12.5px;
     color: var(--brand-primary);
-    background: #f2f7fe;
-    border: 1px solid #e0edfb;
-    border-radius: 999px;
+    background: var(--brand-primary-soft);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
     padding: 3px 11px;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .tag-chip:hover {
-    background: var(--brand-primary-soft);
+    border-color: var(--brand-primary);
 }
 
 .action-bar {
@@ -662,7 +669,7 @@ onMounted(() => {
     gap: 26px;
     margin-top: 18px;
     padding-top: 14px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--c-border);
 }
 .action-btn {
     display: inline-flex;
@@ -672,10 +679,10 @@ onMounted(() => {
     background: none;
     padding: 2px 0;
     font-size: 13.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
     cursor: pointer;
     font-family: inherit;
-    transition: color 0.2s;
+    transition: color var(--dur) var(--ease);
 }
 .action-btn:hover {
     color: var(--brand-primary);
@@ -692,7 +699,7 @@ onMounted(() => {
     color: #ef4444;
 }
 .fav-symbol {
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .action-btn.active .fav-symbol {
     color: #f59e0b;
@@ -703,9 +710,9 @@ onMounted(() => {
 
 .ai-summary {
     margin-top: 18px;
-    border: 1px solid #e7e1f8;
-    background: #faf9ff;
-    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--brand-ai) 18%, var(--c-border));
+    background: linear-gradient(135deg, var(--brand-ai-soft) 0%, var(--c-bg-panel) 100%);
+    border-radius: var(--radius-m);
     overflow: hidden;
 }
 .ai-head {
@@ -720,23 +727,23 @@ onMounted(() => {
     font-size: 11px;
     font-weight: 700;
     color: #fff;
-    background: var(--brand-ai);
+    background: var(--brand-ai-grad);
     border-radius: 5px;
     padding: 1px 6px;
 }
 .ai-title {
     font-size: 13.5px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .ai-tip {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
     margin-left: auto;
 }
 .arrow {
     font-size: 14px;
-    color: #9ca3af;
+    color: var(--c-text-3);
     transition: transform 0.25s;
 }
 .arrow.expanded {
@@ -749,25 +756,25 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
-    color: #6b7280;
+    font-size: var(--text-sm);
+    color: var(--c-text-2);
     padding: 6px 0;
 }
 .ai-content {
     font-size: 13.5px;
     line-height: 1.7;
-    color: #374151;
+    color: var(--c-text-2);
 }
 .ai-content :deep(p) {
     margin-bottom: 8px;
 }
 .ai-error {
-    font-size: 13px;
-    color: #ef4444;
+    font-size: var(--text-sm);
+    color: var(--c-danger);
 }
 .ai-empty {
-    font-size: 13px;
-    color: #9ca3af;
+    font-size: var(--text-sm);
+    color: var(--c-text-3);
 }
 
 .comment-head {
@@ -777,13 +784,14 @@ onMounted(() => {
     margin-bottom: 14px;
 }
 .comment-head h2 {
-    font-size: 17px;
+    font-size: var(--text-lg);
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .comment-total {
-    font-size: 13px;
-    color: #9ca3af;
+    font-size: var(--text-sm);
+    color: var(--c-text-3);
+    font-variant-numeric: tabular-nums;
 }
 .comment-editor {
     margin-bottom: 20px;
@@ -797,12 +805,12 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f9fafb;
-    border: 1px solid #eef0f2;
-    border-radius: 10px;
+    background: var(--c-bg-soft);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-m);
     padding: 14px 16px;
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     margin-bottom: 18px;
 }
 .comment-loading {
@@ -812,7 +820,7 @@ onMounted(() => {
     display: flex;
     gap: 12px;
     padding: 14px 0;
-    border-bottom: 1px solid #f5f6f7;
+    border-bottom: 1px solid var(--c-border);
 }
 .comment-avatar {
     width: 32px;
@@ -840,35 +848,35 @@ onMounted(() => {
 .comment-user {
     font-size: 13.5px;
     font-weight: 500;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .comment-time {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
 }
 .comment-report {
     margin-left: auto;
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
     cursor: pointer;
 }
 .comment-report:hover {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 .comment-delete {
     margin-left: auto;
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
     cursor: pointer;
 }
 .comment-delete:hover {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 .report-btn {
     margin-left: auto;
 }
 .report-btn:hover {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 .report-select {
     width: 100%;
@@ -876,7 +884,7 @@ onMounted(() => {
 .comment-text {
     font-size: 13.5px;
     line-height: 1.65;
-    color: #4b5563;
+    color: var(--c-text-2);
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -895,7 +903,7 @@ onMounted(() => {
         padding: 18px 16px;
     }
     .post-title {
-        font-size: 20px;
+        font-size: var(--text-2xl);
     }
     .ai-tip {
         display: none;

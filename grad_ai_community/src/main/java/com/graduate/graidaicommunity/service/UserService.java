@@ -23,8 +23,11 @@ public interface UserService extends IService<SysUser> {
     /** 修改当前登录用户的密码 */
     Result<?> changePassword(String oldPassword, String newPassword);
 
-    /** 学生认证：提交学号并校验格式与唯一性 */
+    /** 学生认证：提交学号进入待审核（PENDING） */
     Result<?> verifyStudent(String studentNo);
+
+    /** 管理员审核学生认证：通过 -> VERIFIED（含信用分），驳回 -> REJECTED */
+    Result<?> reviewStudentVerify(Long userId, boolean approved);
 
     /** 密码找回：账号 + 已认证学号 校验通过后重置密码（匿名接口） */
     Result<?> resetPasswordByStudent(String username, String studentNo, String newPassword);

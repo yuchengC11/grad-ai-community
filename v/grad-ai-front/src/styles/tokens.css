@@ -1,0 +1,140 @@
+/* ============================================================
+ * 毕业生 AI 互助社区 · 全局设计令牌（方向 A：年轻校园社区风）
+ * 亮 / 暗双主题；通过 <html class="dark"> 切换
+ * 使用方式：页面样式优先引用 --c-* 语义变量与 --brand-* 品牌变量
+ * ============================================================ */
+
+:root {
+    /* ---------- 品牌色（蓝青渐变为主，绿辅助，AI 紫点缀） ---------- */
+    --brand-primary: #2e7ce6;
+    --brand-primary-dark: #1e63c2;
+    --brand-primary-soft: #e8f1fd;
+    --brand-primary-grad: linear-gradient(135deg, #3b8df5 0%, #2e7ce6 60%, #2bb3d4 130%);
+    --brand-cyan: #2bb3d4;
+    --brand-cyan-soft: #e2f5fa;
+    --brand-green: #2e9e76;
+    --brand-green-soft: #e7f4ee;
+    --brand-ai: #7963c8;
+    --brand-ai-soft: #f0edfb;
+    --brand-ai-grad: linear-gradient(135deg, #8f7de0 0%, #7963c8 60%, #5b8bf7 130%);
+    --brand-bg: #f6f8fb;
+
+    /* ---------- 中性色（文本 / 背景 / 边框） ---------- */
+    --c-text-1: #111827;
+    --c-text-2: #4b5563;
+    --c-text-3: #9ca3af;
+    --c-text-inverse: #ffffff;
+    --c-bg-page: #f6f8fb;
+    --c-bg-panel: #ffffff;
+    --c-bg-soft: #f3f6fa;
+    --c-bg-hover: rgba(46, 124, 230, 0.06);
+    --c-border: #e7ecf2;
+    --c-border-strong: #d7dee9;
+
+    /* ---------- 语义色 ---------- */
+    --c-success: #22a06b;
+    --c-warning: #d97706;
+    --c-danger: #e05260;
+    --c-info: #2e7ce6;
+
+    /* ---------- 阴影（三级层次） ---------- */
+    --shadow-1: 0 1px 2px rgba(17, 24, 39, 0.04), 0 1px 3px rgba(17, 24, 39, 0.06);
+    --shadow-2: 0 8px 24px rgba(31, 84, 160, 0.12);
+    --shadow-3: 0 16px 40px rgba(17, 24, 39, 0.16);
+
+    /* ---------- 圆角 ---------- */
+    --radius-s: 8px;
+    --radius-m: 12px;
+    --radius-l: 16px;
+    --radius-xl: 22px;
+    --radius-pill: 999px;
+
+    /* ---------- 字号阶 ---------- */
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-md: 14px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 28px;
+    --text-4xl: 34px;
+    --lh-body: 1.75;
+
+    /* ---------- 动效 ---------- */
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur: 0.2s;
+
+    /* ---------- Element Plus 覆盖（亮色） ---------- */
+    --el-color-primary: #2e7ce6;
+    --el-color-primary-light-3: #5b9bee;
+    --el-color-primary-light-5: #8dbbf3;
+    --el-color-primary-light-7: #c3dafa;
+    --el-color-primary-light-8: #dceafb;
+    --el-color-primary-light-9: #eef5fd;
+    --el-color-primary-dark-2: #1e63c2;
+    --el-border-radius-base: 10px;
+}
+
+html.dark {
+    /* ---------- 品牌色（暗色下提亮保证对比度） ---------- */
+    --brand-primary: #5b9bf7;
+    --brand-primary-dark: #3b82f6;
+    --brand-primary-soft: rgba(91, 155, 247, 0.16);
+    --brand-primary-grad: linear-gradient(135deg, #6aa6ff 0%, #4f8ef7 60%, #3cc3de 130%);
+    --brand-cyan: #3cc3de;
+    --brand-cyan-soft: rgba(60, 195, 222, 0.14);
+    --brand-green: #4cb992;
+    --brand-green-soft: rgba(76, 185, 146, 0.14);
+    --brand-ai: #9d8be8;
+    --brand-ai-soft: rgba(157, 139, 232, 0.16);
+    --brand-ai-grad: linear-gradient(135deg, #a796ee 0%, #8f7de0 60%, #6aa6ff 130%);
+    --brand-bg: #0d1320;
+
+    /* ---------- 中性色 ---------- */
+    --c-text-1: #e8ecf3;
+    --c-text-2: #a4aebe;
+    --c-text-3: #6b7688;
+    --c-text-inverse: #111827;
+    --c-bg-page: #0d1320;
+    --c-bg-panel: #151c2c;
+    --c-bg-soft: #1a2334;
+    --c-bg-hover: rgba(122, 164, 255, 0.09);
+    --c-border: rgba(255, 255, 255, 0.08);
+    --c-border-strong: rgba(255, 255, 255, 0.15);
+
+    /* ---------- 语义色 ---------- */
+    --c-success: #34d399;
+    --c-warning: #f59e0b;
+    --c-danger: #f87171;
+    --c-info: #60a5fa;
+
+    /* ---------- 阴影 ---------- */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+    /* ---------- Element Plus 覆盖（暗色） ---------- */
+    --el-color-primary: #5b9bf7;
+    --el-color-primary-light-3: #3f7fd4;
+    --el-color-primary-light-5: #2a5fa8;
+    --el-color-primary-light-7: #1d3f6e;
+    --el-color-primary-light-8: #183356;
+    --el-color-primary-light-9: #142a44;
+    --el-color-primary-dark-2: #7ab0f9;
+    --el-bg-color: #151c2c;
+    --el-bg-color-page: #0d1320;
+    --el-bg-color-overlay: #1a2334;
+    --el-fill-color: #1a2334;
+    --el-fill-color-light: #1f2a40;
+    --el-fill-color-lighter: #222f48;
+    --el-fill-color-blank: #151c2c;
+    --el-text-color-primary: #e8ecf3;
+    --el-text-color-regular: #c6cdd9;
+    --el-text-color-secondary: #a4aebe;
+    --el-text-color-placeholder: #6b7688;
+    --el-border-color: rgba(255, 255, 255, 0.12);
+    --el-border-color-light: rgba(255, 255, 255, 0.09);
+    --el-border-color-lighter: rgba(255, 255, 255, 0.07);
+    --el-border-color-extra-light: rgba(255, 255, 255, 0.05);
+    --el-mask-color: rgba(0, 0, 0, 0.6);
+}

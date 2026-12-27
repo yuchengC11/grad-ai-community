@@ -194,6 +194,6 @@ onMounted(load)
 .form-hint {
     margin-left: 10px;
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 </style>

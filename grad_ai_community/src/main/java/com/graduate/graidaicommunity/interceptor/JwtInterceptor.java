@@ -27,6 +27,8 @@ public class JwtInterceptor implements HandlerInterceptor {
     private static final Pattern POST_ID_PATH = Pattern.compile("^/post/\\d+$");
     /** /tag/{id}/posts：话题页匿名可看 */
     private static final Pattern TAG_POSTS_PATH = Pattern.compile("^/tag/\\d+/posts$");
+    /** /job/detail/{id}：招聘详情页匿名可看 */
+    private static final Pattern JOB_DETAIL_PATH = Pattern.compile("^/job/detail/\\d+$");
 
     @Resource
     private JwtUtil jwtUtil;
@@ -126,7 +128,8 @@ public class JwtInterceptor implements HandlerInterceptor {
         return USER_ID_PATH.matcher(uri).matches()
                 || USER_STATS_PATH.matcher(uri).matches()
                 || POST_ID_PATH.matcher(uri).matches()
-                || TAG_POSTS_PATH.matcher(uri).matches();
+                || TAG_POSTS_PATH.matcher(uri).matches()
+                || JOB_DETAIL_PATH.matcher(uri).matches();
     }
 
     /**

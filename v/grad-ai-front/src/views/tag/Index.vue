@@ -133,7 +133,7 @@ onMounted(reload)
 
 <style scoped>
 .tag-page {
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     min-height: 100%;
 }
 .tag-inner {
@@ -143,8 +143,8 @@ onMounted(reload)
 }
 
 .tag-banner {
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 14px;
     padding: 26px 28px;
     display: flex;
@@ -174,13 +174,13 @@ onMounted(reload)
 .tag-name {
     font-size: 26px;
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
     margin: 6px 0;
     word-break: break-word;
 }
 .tag-meta {
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
 }
 .join-btn {
     position: relative;
@@ -199,12 +199,12 @@ onMounted(reload)
 .feed-name {
     font-size: 16px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .sort-switch {
     display: flex;
-    background: #fff;
-    border: 1px solid #ebedf0;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 999px;
     padding: 3px;
 }
@@ -212,7 +212,7 @@ onMounted(reload)
     border: none;
     background: transparent;
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
     padding: 4px 14px;
     border-radius: 999px;
     cursor: pointer;
@@ -226,14 +226,14 @@ onMounted(reload)
 }
 
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;
 }
 .empty-wrap {
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 12px;
     padding: 30px 20px 40px;
     display: flex;

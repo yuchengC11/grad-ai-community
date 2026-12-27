@@ -80,7 +80,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', handleVis
 
 <style scoped>
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;

@@ -180,6 +180,14 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post> implements Po
     @Transactional(rollbackFor = Exception.class)
     public Result<?> addPost(Post post, List<Long> tagIds) {
         Long userId = UserContext.getUserId();
+        // 学生认证拦截：仅已认证用户可发帖，管理员账号豁免（用于内容管理）
+        SysUser poster = userService.getById(userId);
+        if (poster == null) {
+            return Result.fail(401, "用户不存在，请重新登录");
+        }
+        if (!"ADMIN".equals(poster.getRole()) && !"VERIFIED".equals(poster.getVerifyStatus())) {
+            return Result.fail(403, "请先完成学生认证后再发帖");
+        }
         post.setUserId(userId);
 
         List<Long> finalTagIds = tagIds == null ? Collections.emptyList()

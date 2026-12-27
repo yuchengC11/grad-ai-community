@@ -40,19 +40,42 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
     //注册
     @Override
     public Result<?> register(RegisterDTO dto) {
+        if (dto == null) {
+            return Result.fail(400, "请求参数不能为空");
+        }
+        // 用户名/昵称/兴趣方向校验（BUG-004、BUG-009、BUG-012）
+        String username = dto.getUsername() == null ? "" : dto.getUsername().trim();
+        if (username.isEmpty()) {
+            return Result.fail(400, "用户名不能为空");
+        }
+        if (username.length() > 50) {
+            return Result.fail(400, "用户名长度不能超过50个字符");
+        }
+        String nickname = dto.getNickname() == null ? null : dto.getNickname().trim();
+        if (nickname != null && nickname.length() > 50) {
+            return Result.fail(400, "昵称长度不能超过50个字符");
+        }
+        Integer interestTag = dto.getInterestTag();
+        if (interestTag != null && (interestTag < 1 || interestTag > 3)) {
+            return Result.fail(400, "兴趣方向取值不正确（仅支持 1就业/2考研/3考公）");
+        }
         //用户名查重（唯一性业务校验）
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysUser::getUsername, dto.getUsername());
+        queryWrapper.eq(SysUser::getUsername, username);
         SysUser existUser = this.getOne(queryWrapper);
         if (existUser != null) {
             return Result.fail(400, "该账号已被注册");
         }
+        //密码复杂度校验：6-12 位，须含大写、小写、数字
+        if (!passwordUtil.isValid(dto.getPassword())) {
+            return Result.fail(400, PasswordUtil.PASSWORD_RULE_TEXT);
+        }
         //组装用户对象
         SysUser user = new SysUser();
-        user.setUsername(dto.getUsername());   //账号
-        user.setNickname(dto.getNickname() != null ? dto.getNickname() : dto.getUsername());
+        user.setUsername(username);   //账号
+        user.setNickname(nickname != null && !nickname.isEmpty() ? nickname : username);
         user.setPassword(passwordUtil.encrypt(dto.getPassword()));//BCrypt加密
-        user.setInterestTag(dto.getInterestTag() != null ? dto.getInterestTag() : 1);
+        user.setInterestTag(interestTag != null ? interestTag : 1);
 
 //入库
         boolean saveOk = this.save(user);
@@ -66,9 +89,17 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
     //真正的业务逻辑
     @Override
     public Result<Map<String, Object>> login(LoginDTO dto) {
+        // 空用户名直接按账号不存在处理，避免命中异常账号（BUG-009）
+        String username = dto == null || dto.getUsername() == null ? "" : dto.getUsername().trim();
+        if (username.isEmpty()) {
+            return Result.fail(400, "账号不存在");
+        }
+        if (dto.getPassword() == null || dto.getPassword().isEmpty()) {
+            return Result.fail(400, "密码错误");
+        }
         //查库：按username查用户
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysUser::getUsername, dto.getUsername());
+        queryWrapper.eq(SysUser::getUsername, username);
         SysUser user = this.getOne(queryWrapper);
         if (user == null) {
             return Result.fail(400, "账号不存在");//先查账号不存在就直接返回
@@ -208,6 +239,9 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
         if ("VERIFIED".equals(self.getVerifyStatus())) {
             return Result.fail(400, "已完成学生认证，无需重复提交");
         }
+        if ("PENDING".equals(self.getVerifyStatus())) {
+            return Result.fail(400, "认证申请审核中，请耐心等待");
+        }
         // 学号全局唯一，防止冒用他人学号
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysUser::getStudentNo, no).ne(SysUser::getId, userId);
@@ -221,12 +255,41 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
         update.setStatus(null);
         update.setId(userId);
         update.setStudentNo(no);
-        update.setVerifyStatus("VERIFIED");
+        // 提交后进入待审核，由管理员核验通过后才会置为 VERIFIED
+        update.setVerifyStatus("PENDING");
         updateById(update);
-        // 完成认证奖励 5 分信用积分
-        baseMapper.addCredit(userId, 5);
-        log.info("【学生认证】用户 {} 学号 {}", userId, no);
-        return Result.success("学生认证成功");
+        log.info("【学生认证】用户 {} 提交学号 {}，进入待审核", userId, no);
+        return Result.success("认证申请已提交，请等待管理员审核");
+    }
+
+    /** 管理员审核学生认证：通过 -> VERIFIED 并发放信用分；驳回 -> REJECTED */
+    @Override
+    public Result<?> reviewStudentVerify(Long userId, boolean approved) {
+        if (userId == null) {
+            return Result.fail(400, "缺少用户 id");
+        }
+        if (userId.equals(UserContext.getUserId())) {
+            return Result.fail(400, "不能审核自己的认证申请");
+        }
+        SysUser target = getById(userId);
+        if (target == null) {
+            return Result.fail(404, "用户不存在");
+        }
+        if (!"PENDING".equals(target.getVerifyStatus())) {
+            return Result.fail(400, "该用户没有待审核的认证申请");
+        }
+        SysUser update = new SysUser();
+        update.setRole(null);
+        update.setStatus(null);
+        update.setId(userId);
+        update.setVerifyStatus(approved ? "VERIFIED" : "REJECTED");
+        updateById(update);
+        if (approved) {
+            // 审核通过才发放 5 分信用积分
+            baseMapper.addCredit(userId, 5);
+        }
+        log.info("【管理员操作】学生认证审核 用户 {} 结果 {}", userId, approved ? "通过" : "驳回");
+        return Result.success(approved ? "已通过认证" : "已驳回认证");
     }
 
     @Override
@@ -237,8 +300,8 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
         if (name.isEmpty() || no.isEmpty() || password.isEmpty()) {
             return Result.fail(400, "账号、学号和新密码不能为空");
         }
-        if (password.length() < 6 || password.length() > 20) {
-            return Result.fail(400, "新密码长度需为 6-20 位");
+        if (!passwordUtil.isValid(password)) {
+            return Result.fail(400, PasswordUtil.PASSWORD_RULE_TEXT);
         }
 
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();

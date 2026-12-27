@@ -189,17 +189,20 @@ const handleFavorite = async () => {
 
 <style scoped>
 .post-card {
-    background: #fff;
-    border: 1px solid #eceff3;
-    border-radius: 14px;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-l);
     padding: 16px 18px 10px;
     margin-bottom: 12px;
     cursor: pointer;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    box-shadow: var(--shadow-1);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+        transform var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .post-card:hover {
-    border-color: #c3d9f3;
-    box-shadow: 0 6px 18px rgba(40, 120, 208, 0.08);
+    border-color: color-mix(in srgb, var(--brand-primary) 40%, var(--c-border));
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
 }
 
 .post-head {
@@ -220,16 +223,16 @@ const handleFavorite = async () => {
     min-width: 0;
 }
 .author-name {
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 500;
-    color: #1f2937;
+    color: var(--c-text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .post-time {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
 }
 .official-badge {
     flex-shrink: 0;
@@ -243,7 +246,7 @@ const handleFavorite = async () => {
 .column-badge {
     margin-left: auto;
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 20px;
     padding: 0 8px;
     border-radius: 6px;
@@ -254,16 +257,16 @@ const handleFavorite = async () => {
     background: var(--brand-green-soft);
 }
 .column-badge.kaoyan {
-    color: #1d4ed8;
-    background: #eff6ff;
+    color: var(--brand-primary);
+    background: var(--brand-primary-soft);
 }
 .column-badge.gongkao {
-    color: #b45309;
-    background: #fffbeb;
+    color: var(--c-warning);
+    background: color-mix(in srgb, var(--c-warning) 12%, transparent);
 }
 .column-badge.default {
-    color: #4b5563;
-    background: #f3f4f6;
+    color: var(--c-text-2);
+    background: var(--c-bg-soft);
 }
 
 .post-body {
@@ -276,9 +279,9 @@ const handleFavorite = async () => {
     min-width: 0;
 }
 .post-title {
-    font-size: 16px;
+    font-size: var(--text-lg);
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     line-height: 1.5;
     margin-bottom: 6px;
     display: -webkit-box;
@@ -288,7 +291,7 @@ const handleFavorite = async () => {
 }
 .post-excerpt {
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     line-height: 1.65;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -299,9 +302,10 @@ const handleFavorite = async () => {
     width: 132px;
     height: 92px;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--c-border);
     flex-shrink: 0;
-    background: #f3f4f6;
+    background: var(--c-bg-soft);
 }
 
 .post-tags {
@@ -313,15 +317,15 @@ const handleFavorite = async () => {
 .tag-chip {
     font-size: 12.5px;
     color: var(--brand-primary);
-    background: #f2f7fe;
-    border: 1px solid #e0edfb;
-    border-radius: 999px;
+    background: var(--brand-primary-soft);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
     padding: 2px 10px;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .tag-chip:hover {
-    background: var(--brand-primary-soft);
+    border-color: var(--brand-primary);
 }
 
 .post-actions {
@@ -330,9 +334,9 @@ const handleFavorite = async () => {
     gap: 22px;
     margin-top: 10px;
     padding-top: 10px;
-    border-top: 1px solid #f3f4f6;
-    font-size: 13px;
-    color: #9ca3af;
+    border-top: 1px solid var(--c-border);
+    font-size: var(--text-sm);
+    color: var(--c-text-3);
 }
 .action {
     display: inline-flex;
@@ -341,11 +345,11 @@ const handleFavorite = async () => {
     background: none;
     border: none;
     padding: 2px 0;
-    font-size: 13px;
-    color: #9ca3af;
+    font-size: var(--text-sm);
+    color: var(--c-text-3);
     cursor: pointer;
     font-family: inherit;
-    transition: color 0.2s;
+    transition: color var(--dur) var(--ease);
 }
 .action:hover {
     color: var(--brand-primary);
@@ -362,7 +366,7 @@ const handleFavorite = async () => {
     color: #ef4444;
 }
 .fav-symbol {
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .action.active .fav-symbol {
     color: #f59e0b;

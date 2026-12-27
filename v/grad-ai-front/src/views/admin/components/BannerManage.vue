@@ -222,7 +222,7 @@ onMounted(load)
 }
 .toolbar-tip {
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .add-btn {
     margin-left: auto;
@@ -233,7 +233,7 @@ onMounted(load)
 .form-hint {
     margin-left: 10px;
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .banner-thumb {
     width: 112px;
@@ -244,7 +244,7 @@ onMounted(load)
 .cover-uploader {
     width: 100%;
     height: 110px;
-    border: 1px dashed #d5d9de;
+    border: 1px dashed var(--c-border-strong);
     border-radius: 10px;
     display: flex;
     flex-direction: column;
@@ -252,7 +252,7 @@ onMounted(load)
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    background: #fafbfc;
+    background: var(--c-bg-soft);
     transition: border-color 0.2s;
 }
 .cover-uploader:hover {
@@ -260,11 +260,11 @@ onMounted(load)
 }
 .upload-text {
     font-size: 13.5px;
-    color: #374151;
+    color: var(--c-text-2);
 }
 .upload-sub {
     font-size: 11.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .cover-preview {
     position: relative;

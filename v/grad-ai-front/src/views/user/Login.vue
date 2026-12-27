@@ -32,7 +32,7 @@
                         stroke-dasharray="6 7"
                         stroke-linecap="round"
                     />
-                    <circle cx="150" cy="398" r="7" fill="#2e86e0" />
+                    <circle cx="150" cy="398" r="7" fill="#3b8df5" />
                     <circle cx="150" cy="398" r="15" stroke="rgba(46,134,224,0.45)" stroke-width="1.4" />
                     <rect x="96" y="424" width="82" height="28" rx="14" fill="rgba(226,239,255,0.16)" stroke="rgba(146,196,255,0.35)" />
                     <text x="137" y="443" text-anchor="middle" font-size="12" fill="#dcecff">找工作</text>
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
     padding: 4px 10px;
     border-radius: 6px;
     background: #eaf1fb;
-    color: #2878d0;
+    color: #2e7ce6;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1.6px;
@@ -446,12 +446,12 @@ onBeforeUnmount(() => {
     margin-left: auto;
     font-size: 12.5px;
     font-weight: 400;
-    color: #2878d0;
+    color: #2e7ce6;
     cursor: pointer;
 }
 
 .forgot-link:hover {
-    color: #1c63bd;
+    color: #1e63c2;
     text-decoration: underline;
 }
 
@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
 
 :deep(.el-input__wrapper.is-focus),
 :deep(.el-input__wrapper:hover) {
-    box-shadow: 0 0 0 1px #2e86e0 inset, 0 0 0 3px rgba(46, 134, 224, 0.13);
+    box-shadow: 0 0 0 1px #3b8df5 inset, 0 0 0 3px rgba(46, 134, 224, 0.13);
     background: #fff;
 }
 
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
     margin-top: 24px;
     border: none;
     border-radius: 10px;
-    background: linear-gradient(135deg, #2e86e0, #1c63bd);
+    background: linear-gradient(135deg, #3b8df5, #1e63c2);
     color: #fff;
     font-size: 15px;
     font-weight: 600;
@@ -505,7 +505,7 @@ onBeforeUnmount(() => {
 }
 
 .submit-btn:hover {
-    background: linear-gradient(135deg, #2e86e0, #1c63bd);
+    background: linear-gradient(135deg, #3b8df5, #1e63c2);
     transform: translateY(-1px);
     box-shadow: 0 14px 30px rgba(40, 120, 208, 0.42);
 }
@@ -518,14 +518,14 @@ onBeforeUnmount(() => {
 }
 
 .link {
-    color: #2878d0;
+    color: #2e7ce6;
     cursor: pointer;
     font-weight: 600;
     margin-left: 4px;
 }
 
 .link:hover {
-    color: #1c63bd;
+    color: #1e63c2;
 }
 
 .copyright {

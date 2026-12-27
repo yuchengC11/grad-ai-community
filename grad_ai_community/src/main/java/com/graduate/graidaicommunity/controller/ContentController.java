@@ -10,6 +10,7 @@ import com.graduate.graidaicommunity.pojo.Announcement;
 import com.graduate.graidaicommunity.pojo.Banner;
 import com.graduate.graidaicommunity.pojo.JobPosting;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -74,5 +75,15 @@ public class ContentController {
         wrapper.orderByAsc(JobPosting::getSort).orderByDesc(JobPosting::getCreateTime);
         jobPostingMapper.selectPage(page, wrapper);
         return Result.success(page);
+    }
+
+    /** 招聘详情：只返回展示中的条目，供详情页直接按 id 访问 */
+    @GetMapping("/job/detail/{id}")
+    public Result<JobPosting> jobDetail(@PathVariable Long id) {
+        JobPosting job = jobPostingMapper.selectById(id);
+        if (job == null || job.getStatus() == null || job.getStatus() != 1) {
+            return Result.fail(404, "招聘信息不存在或已下线");
+        }
+        return Result.success(job);
     }
 }

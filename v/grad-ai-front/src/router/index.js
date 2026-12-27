@@ -52,6 +52,7 @@ const routes = [
             { path: 'my-comments', name: 'MyComments', component: () => import('@/views/comment/MyComments.vue') },
             { path: 'search', name: 'Search', component: () => import('@/views/search/Index.vue') },
             { path: 'jobs', name: 'Jobs', component: () => import('@/views/jobs/Index.vue') },
+            { path: 'jobs/detail/:id', name: 'JobDetail', component: () => import('@/views/jobs/Detail.vue'), props: true },
             { path: 'user/:id', name: 'UserProfile', component: () => import('@/views/user/Profile.vue'), props: true },
             { path: 'chat', name: 'Chat', component: () => import('@/views/chat/Index.vue') },
             {

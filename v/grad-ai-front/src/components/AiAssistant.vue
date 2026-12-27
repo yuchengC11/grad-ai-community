@@ -6,18 +6,37 @@
         @touchstart="startDragTouch"
     >
         <!-- 悬浮按钮 -->
-        <div class="ai-float-btn" @click.stop="toggleChat" :class="{ active: isOpen }">
-            <img src="/ai-avatar.png" alt="AI助手" class="ai-avatar" />
+        <div
+            class="ai-float-btn"
+            :class="{ active: isOpen }"
+            @click.stop="toggleChat"
+            @mouseenter="onBtnEnter"
+            @mouseleave="onBtnLeave"
+        >
+            <img src="/ai-avatar.png" alt="芽芽" class="ai-avatar" />
             <div class="ripple"></div>
             <span class="status-dot"></span>
         </div>
+
+        <!-- 芽芽的招呼气泡：打字机逐字"说话"；登录自动指引需点空白处收起 -->
+        <transition name="tip-fade">
+            <div
+                v-if="showTip"
+                class="hover-tip"
+                :class="tipSide"
+                @mouseenter="onBtnEnter"
+                @mouseleave="onBtnLeave"
+            >
+                <span>{{ tipText }}</span><span v-if="tipTyping" class="tip-cursor">▍</span>
+            </div>
+        </transition>
 
         <transition name="slide-up">
 
             <div v-if="isOpen" class="chat-panel" :style="panelStyle" @mousedown.stop @touchstart.stop>
                 <div class="chat-header">
                     <div class="header-left">
-                        <span class="header-title">AI 助手</span>
+                        <span class="header-title">芽芽</span>
                         <span v-if="postContext && postContext.title" class="context-badge">
                             已加载帖子上下文
                         </span>
@@ -47,15 +66,16 @@
                 </div>
 
                 <div class="chat-body" ref="chatBodyRef">
-                    <div
-                        v-for="(msg, index) in messages"
-                        :key="index"
-                        class="msg-item"
-                        :class="msg.role"
-                    >
-                        <div class="bubble" v-html="renderMarkdown(msg.content)"></div>
-                    </div>
-                    <div v-if="loading" class="msg-item assistant">
+                    <template v-for="(msg, index) in messages" :key="index">
+                        <div
+                            v-if="msg.role === 'user' || msg.content"
+                            class="msg-item"
+                            :class="msg.role"
+                        >
+                            <div class="bubble" v-html="renderMarkdown(msg.content)"></div>
+                        </div>
+                    </template>
+                    <div v-if="loading && !streamStarted" class="msg-item assistant">
                         <div class="bubble typing">思考中<span>.</span><span>.</span><span>.</span></div>
                     </div>
                 </div>
@@ -84,14 +104,14 @@
 import { ref, nextTick, watch, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
-import { aiChat } from '@/api/ai'          // ✅ 改这里：aiChatStream → aiChat
+import { aiChatStream } from '@/api/ai'
 import { AI_GREETING, loadAiSession, saveAiSession, subscribeAiSession } from '@/utils/aiSession'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { inject } from 'vue'
 
-// ✅ 新增：打字机定时器
-let typeTimer = null
+// 流式请求的中断控制器：关闭面板或离开页面时断开
+let streamController = null
 
 const currentPersona = ref('')
 const postContext = inject('postContext', ref(null))
@@ -122,6 +142,104 @@ const VIEW_MARGIN = 12
 
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
 const isOpen = ref(false)
+
+// ===== 芽芽招呼气泡：打字机说话 + 登录自动指引 + 悬停1秒触发 + 冷却防频繁 =====
+const GUIDE_DONE_KEY = 'yaYaGuidanceDone'   // 本次登录已完成指引（sessionStorage）
+const GREET_ANIM_KEY = 'yaYaGreetingPlayed' // 面板首条打招呼已播放（sessionStorage）
+const HOVER_DELAY = 1000        // 悬停超过 1 秒才打招呼
+const TIP_COOLDOWN = 90 * 1000  // 两次指引最小间隔，防止频繁遮挡页面
+const TIP_CHAR_MS = 65          // 打字机每字间隔，像正在说话
+const TIP_HOLD_MS = 1300        // 说完后停留片刻，然后自动缩回
+
+const safeGet = (key) => { try { return sessionStorage.getItem(key) } catch { return null } }
+const safeSet = (key, val) => { try { sessionStorage.setItem(key, val) } catch { /* 忽略 */ } }
+
+const isHovering = ref(false)
+const showTip = ref(false)          // 气泡是否显示
+const tipText = ref('')             // 打字机已"说"出的部分
+const tipTyping = ref(false)        // 正在打字（显示闪烁光标）
+const guidanceActive = ref(false)   // 登录自动指引中：点空白处才收起
+
+let tipTimer = null
+let tipHoldTimer = null
+let hoverDelayTimer = null
+let guidanceTimer = null
+let greetTimer = null
+let lastTipAt = 0
+
+// 球在视口右半边时气泡向左展开，否则向右，避免超出屏幕
+const tipSide = computed(() => (position.value.x > viewport.value.w / 2 ? 'tip-left' : 'tip-right'))
+
+const stopTyping = () => {
+    if (tipTimer) { clearInterval(tipTimer); tipTimer = null }
+    tipTyping.value = false
+}
+
+const hideTip = () => {
+    if (tipHoldTimer) { clearTimeout(tipHoldTimer); tipHoldTimer = null }
+    showTip.value = false
+    tipText.value = ''
+    stopTyping()
+}
+
+// 打字机逐字"说"出招呼语，像正在说话；说完后自动缩回，不常驻
+const playTipTyping = () => {
+    stopTyping()
+    if (tipHoldTimer) { clearTimeout(tipHoldTimer); tipHoldTimer = null }
+    tipText.value = ''
+    tipTyping.value = true
+    let i = 0
+    tipTimer = setInterval(() => {
+        if (i < AI_GREETING.length) {
+            tipText.value = AI_GREETING.slice(0, ++i)
+        } else {
+            stopTyping()
+            // 说完了停留片刻就缩回：登录指引直接收起；悬停时等鼠标移开再收
+            tipHoldTimer = setTimeout(() => {
+                tipHoldTimer = null
+                if (guidanceActive.value) finishGuidance()
+                else if (!isHovering.value) hideTip()
+            }, TIP_HOLD_MS)
+        }
+    }, TIP_CHAR_MS)
+}
+
+const showTipNow = () => {
+    if (showTip.value || isOpen.value || isDragging.value) return
+    lastTipAt = Date.now()
+    showTip.value = true
+    playTipTyping()
+}
+
+const finishGuidance = () => {
+    guidanceActive.value = false
+    safeSet(GUIDE_DONE_KEY, '1')
+    hideTip()
+}
+
+// 点击空白处 = 用户已收到指引
+const onDocClick = (e) => {
+    if (!guidanceActive.value) return
+    if (e.target.closest('.ai-assistant')) return
+    finishGuidance()
+}
+
+// 鼠标靠近：悬停超过 1 秒才打招呼；受冷却限制，不频繁遮挡页面
+const onBtnEnter = () => {
+    isHovering.value = true
+    if (hoverDelayTimer || showTip.value || guidanceActive.value) return
+    if (Date.now() - lastTipAt < TIP_COOLDOWN) return
+    hoverDelayTimer = setTimeout(() => {
+        hoverDelayTimer = null
+        if (isHovering.value) showTipNow()
+    }, HOVER_DELAY)
+}
+
+const onBtnLeave = () => {
+    isHovering.value = false
+    if (hoverDelayTimer) { clearTimeout(hoverDelayTimer); hoverDelayTimer = null }
+    if (!guidanceActive.value) hideTip()
+}
 
 // 位置统一按“左上角”记录，避免中心点与边界判断混用
 const BUTTON_POSITION_KEY = 'aiAssistantPosition'
@@ -219,9 +337,20 @@ onMounted(() => {
     clampButton()
     savePosition()
     window.addEventListener('resize', onResize)
+    document.addEventListener('click', onDocClick)
+
+    // 登录后自动打招呼指引：稍等片刻出现，点空白处收起；本次登录只指引一次
+    if (!safeGet(GUIDE_DONE_KEY)) {
+        guidanceTimer = setTimeout(() => {
+            if (isOpen.value || isDragging.value) return
+            guidanceActive.value = true
+            showTipNow()
+        }, 1200)
+    }
+
     unsubscribeSession = subscribeAiSession((session) => {
         // 正在回答时不打断当前对话
-        if (loading.value || typeTimer) return
+        if (loading.value || streamController) return
         const incoming = session.messages || []
         if (!incoming.length) return
         const sameContent = incoming.length === messages.value.length
@@ -236,12 +365,33 @@ onMounted(() => {
 
 onUnmounted(() => {
     window.removeEventListener('resize', onResize)
+    document.removeEventListener('click', onDocClick)
+    if (guidanceTimer) { clearTimeout(guidanceTimer); guidanceTimer = null }
+    if (hoverDelayTimer) { clearTimeout(hoverDelayTimer); hoverDelayTimer = null }
+    if (tipHoldTimer) { clearTimeout(tipHoldTimer); tipHoldTimer = null }
+    stopTyping()
+    if (greetTimer) {
+        clearInterval(greetTimer)
+        greetTimer = null
+        // 打招呼播到一半就离开：还原完整句子再保存，避免存半个句子
+        if (messages.value.length === 1 && messages.value[0].role === 'assistant') {
+            messages.value[0].content = AI_GREETING
+            persistMessages()
+        }
+    }
+    if (streamController) {
+        streamController.abort()
+        streamController = null
+    }
     unsubscribeSession?.()
     persistMessages()
 })
 
 const startDrag = (e) => {
-    if (e.target.closest('.chat-panel') || e.target.closest('.el-input')) return
+    if (e.target.closest('.chat-panel') || e.target.closest('.el-input') || e.target.closest('.hover-tip')) return
+    // 拖拽也算用户已注意到它：收起指引气泡
+    if (guidanceActive.value) finishGuidance()
+    hideTip()
     isDragging.value = true
     const rect = e.currentTarget.getBoundingClientRect()
     dragOffset.value = {
@@ -270,7 +420,9 @@ const stopDrag = () => {
 }
 
 const startDragTouch = (e) => {
-    if (e.target.closest('.chat-panel') || e.target.closest('.el-input')) return
+    if (e.target.closest('.chat-panel') || e.target.closest('.el-input') || e.target.closest('.hover-tip')) return
+    if (guidanceActive.value) finishGuidance()
+    hideTip()
     const touch = e.touches[0]
     const rect = e.currentTarget.getBoundingClientRect()
     dragOffset.value = {
@@ -300,6 +452,12 @@ const stopDragTouch = () => {
 const loading = ref(false)
 const inputText = ref('')
 const chatBodyRef = ref(null)
+
+// 最后一条 AI 消息已开始流入内容时，隐藏"思考中"占位
+const streamStarted = computed(() => {
+    const last = messages.value[messages.value.length - 1]
+    return !!last && last.role === 'assistant' && !!last.content
+})
 
 // 会话记忆：与 AI 学习助手共用同一份记录，两边内容保持一致
 const storedSession = loadAiSession()
@@ -337,21 +495,47 @@ const getHistory = () => {
 }
 
 const toggleChat = () => {
+    // 点开面板也算用户已收到指引；同时收起气泡
+    if (guidanceActive.value) finishGuidance()
+    hideTip()
     isOpen.value = !isOpen.value
     if (isOpen.value) {
         nextTick(() => {
             scrollToBottom()
+            animatePanelGreeting()
         })
     }
 }
 
-// ✅ 重写：普通 POST + 前端模拟打字效果
+// 点进面板后的自动打招呼：首条欢迎语逐字"说"一遍，本次登录只播一次
+const animatePanelGreeting = () => {
+    if (messages.value.length !== 1) return
+    const first = messages.value[0]
+    if (first.role !== 'assistant' || first.content !== AI_GREETING) return
+    if (safeGet(GREET_ANIM_KEY)) return
+    safeSet(GREET_ANIM_KEY, '1')
+    if (greetTimer) clearInterval(greetTimer)
+    let i = 0
+    first.content = ''
+    greetTimer = setInterval(() => {
+        if (i < AI_GREETING.length) {
+            first.content = AI_GREETING.slice(0, ++i)
+        } else {
+            clearInterval(greetTimer)
+            greetTimer = null
+            persistMessages()
+        }
+    }, TIP_CHAR_MS)
+}
+
+// SSE 真流式：逐字接收后端推送，连贯地往外冒
 const sendMessage = async () => {
     const text = inputText.value.trim()
     if (!text) {
         ElMessage.warning('请输入问题')
         return
     }
+    if (loading.value) return
 
     let finalQuestion = text
     if (postContext && postContext.value && postContext.value.title) {
@@ -364,60 +548,36 @@ const sendMessage = async () => {
     inputText.value = ''
     scrollToBottom()
 
+    // 先占一个空气泡，分片到达后逐字填入
     const aiMsgIndex = messages.value.length
     messages.value.push({ role: 'assistant', content: '' })
-
     loading.value = true
 
-    // 清除上一次的打字定时器，防止重叠
-    if (typeTimer) {
-        clearInterval(typeTimer)
-        typeTimer = null
-    }
-
+    streamController = new AbortController()
     try {
-        const res = await aiChat({
-            question: finalQuestion,   // ✅ 把帖子上下文一起传给后端
-            history: history,
-            persona: currentPersona.value
-        })
-
-        // 兼容不同响应格式（字符串 / Result对象 / Axios响应）
-        let fullAnswer = ''
-        if (typeof res === 'string') {
-            fullAnswer = res
-        } else if (res?.data?.data) {
-            fullAnswer = res.data.data
-        } else if (res?.data) {
-            fullAnswer = res.data
-        } else {
-            fullAnswer = '暂无回复'
-        }
-
-        let displayed = ''
-        // 根据内容长度自动调整打字速度，总时长约 2 秒，每字最少 15ms
-        const speed = Math.max(15, Math.min(50, 2000 / fullAnswer.length))
-
-        typeTimer = setInterval(() => {
-            if (displayed.length < fullAnswer.length) {
-                displayed += fullAnswer[displayed.length]
-                messages.value[aiMsgIndex].content = displayed
-                scrollToBottom()
-            } else {
-                clearInterval(typeTimer)
-                typeTimer = null
-                loading.value = false
-                persistMessages()
+        await aiChatStream(
+            { question: finalQuestion, history, persona: currentPersona.value },
+            {
+                signal: streamController.signal,
+                onChunk: (fullText) => {
+                    messages.value[aiMsgIndex].content = fullText
+                }
             }
-        }, speed)
-
-    } catch (error) {
-        loading.value = false
-        const message = resolveErrorText(error)
-        ElMessage.error(message)
+        )
         if (!messages.value[aiMsgIndex].content) {
-            messages.value[aiMsgIndex].content = message
+            messages.value[aiMsgIndex].content = '芽芽没有返回内容，请稍后再试'
         }
+    } catch (error) {
+        if (error?.name !== 'AbortError') {
+            const message = resolveErrorText(error)
+            ElMessage.error(message)
+            if (!messages.value[aiMsgIndex].content) {
+                messages.value[aiMsgIndex].content = message
+            }
+        }
+    } finally {
+        streamController = null
+        loading.value = false
         scrollToBottom()
         persistMessages()
     }
@@ -474,9 +634,9 @@ watch(messages, () => {
     font-size: 11.5px;
     background: var(--brand-ai-soft);
     color: var(--brand-ai);
-    border: 1px solid #e7e1f8;
+    border: 1px solid color-mix(in srgb, var(--brand-ai) 18%, transparent);
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     white-space: nowrap;
 }
 .ai-assistant {
@@ -494,7 +654,7 @@ watch(messages, () => {
     width: 58px;
     height: 58px;
     border-radius: 50%;
-    background: var(--brand-ai);
+    background: var(--brand-ai-grad);
     box-shadow: 0 4px 18px rgba(121, 99, 200, 0.35);
     cursor: pointer;
     display: flex;
@@ -548,16 +708,85 @@ watch(messages, () => {
     50% { transform: translateY(-6px); }
 }
 
+/* ===== 悬停招呼气泡 ===== */
+.hover-tip {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    /* 必须显式给宽：包含块只有悬浮球那么宽（58px），不固定宽度文字会被压成竖排；
+       小屏时按视口收缩，避免气泡超出屏幕 */
+    width: min(240px, calc(100vw - 120px));
+    padding: 10px 14px;
+    border-radius: var(--radius-m);
+    background: var(--c-bg-panel);
+    color: var(--c-text-1);
+    border: 1px solid var(--c-border);
+    box-shadow: var(--shadow-2);
+    font-size: 13px;
+    line-height: 1.6;
+    cursor: default;
+    z-index: 2;
+}
+.hover-tip.tip-left {
+    right: calc(100% + 12px);
+    border-top-right-radius: 4px;
+}
+.hover-tip.tip-right {
+    left: calc(100% + 12px);
+    border-top-left-radius: 4px;
+}
+/* 气泡小尾巴 */
+.hover-tip::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    width: 10px;
+    height: 10px;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
+}
+.hover-tip.tip-left::after {
+    right: -6px;
+    border-left: none;
+    border-bottom: none;
+}
+.hover-tip.tip-right::after {
+    left: -6px;
+    border-right: none;
+    border-top: none;
+}
+.tip-fade-enter-active,
+.tip-fade-leave-active {
+    transition: opacity 0.25s ease, translate 0.25s ease;
+}
+.tip-fade-enter-from,
+.tip-fade-leave-to {
+    opacity: 0;
+    translate: 0 6px;
+}
+/* 打字光标：说话时的闪烁竖线 */
+.tip-cursor {
+    display: inline-block;
+    margin-left: 1px;
+    color: var(--brand-ai);
+    animation: cursor-blink 0.8s step-end infinite;
+}
+@keyframes cursor-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+}
+
 /* ===== 对话面板 ===== */
 .chat-panel {
     position: absolute;
-    background: #fff;
-    border-radius: 14px;
-    box-shadow: 0 12px 36px rgba(17, 24, 39, 0.12);
+    background: var(--c-bg-panel);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-3);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
     cursor: default;
 }
 
@@ -568,8 +797,8 @@ watch(messages, () => {
     justify-content: space-between;
     padding: 0 16px;
     height: 52px;
-    background: #fff;
-    border-bottom: 1px solid #f3f4f6;
+    background: var(--c-bg-panel);
+    border-bottom: 1px solid var(--c-border);
     flex-shrink: 0;
 }
 .header-left {
@@ -580,24 +809,24 @@ watch(messages, () => {
 .header-title {
     font-size: 14.5px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     white-space: nowrap;
 }
 .persona-select {
     width: 104px;
 }
 .persona-select :deep(.el-input__wrapper) {
-    background: #f6f7f9;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-soft);
+    border: 1px solid var(--c-border);
     box-shadow: none;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
 }
 .persona-select :deep(.el-input__inner) {
-    color: #4b5563;
+    color: var(--c-text-2);
     font-size: 12.5px;
 }
 .persona-select :deep(.el-input__suffix) {
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .persona-select :deep(.el-select-dropdown__item) {
     font-size: 13px;
@@ -605,8 +834,8 @@ watch(messages, () => {
 .close-btn {
     font-size: 18px;
     cursor: pointer;
-    color: #9ca3af;
-    transition: color 0.2s;
+    color: var(--c-text-3);
+    transition: color var(--dur) var(--ease);
 }
 .close-btn:hover {
     color: var(--brand-ai);
@@ -617,26 +846,26 @@ watch(messages, () => {
     display: flex;
     gap: 8px;
     padding: 10px 14px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--c-border);
     flex-wrap: wrap;
     flex-shrink: 0;
-    background: #fff;
+    background: var(--c-bg-panel);
 }
 .quick-chip {
     font-size: 12.5px;
-    color: #4b5563;
-    background: #f6f7f9;
+    color: var(--c-text-2);
+    background: var(--c-bg-soft);
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 5px 12px;
     cursor: pointer;
     font-family: inherit;
-    transition: all 0.2s;
+    transition: all var(--dur) var(--ease);
 }
 .quick-chip:hover {
-    color: #6a54bb;
+    color: var(--brand-ai);
     background: var(--brand-ai-soft);
-    border-color: #e0d9f7;
+    border-color: var(--brand-ai);
 }
 
 /* ===== 聊天内容 ===== */
@@ -644,7 +873,7 @@ watch(messages, () => {
     flex: 1;
     padding: 16px;
     overflow-y: auto;
-    background: #fafbfc;
+    background: var(--c-bg-soft);
 }
 .msg-item {
     margin-bottom: 12px;
@@ -659,20 +888,21 @@ watch(messages, () => {
 .bubble {
     max-width: 100%;
     padding: 8px 13px;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
     font-size: 13.5px;
     line-height: 1.65;
     word-wrap: break-word;
     overflow-wrap: break-word;
     word-break: break-word;
     overflow-x: auto;
+    box-shadow: var(--shadow-1);
 }
 .bubble pre {
     white-space: pre-wrap;
     word-wrap: break-word;
     max-width: 100%;
     overflow-x: auto;
-    background: #f6f8fa;
+    background: var(--c-bg-soft);
     padding: 12px;
     border-radius: 6px;
 }
@@ -704,7 +934,7 @@ watch(messages, () => {
     margin-bottom: 0;
 }
 .bubble :deep(strong) {
-    color: #111827;
+    color: inherit;
     font-weight: 600;
 }
 .user .bubble :deep(strong) {
@@ -715,18 +945,18 @@ watch(messages, () => {
 .bubble :deep(h3) {
     font-size: 13.5px;
     font-weight: 600;
-    color: #111827;
+    color: inherit;
     margin: 8px 0 6px;
 }
 .msg-item.user .bubble {
-    background: var(--brand-ai);
+    background: var(--brand-primary-grad);
     color: #fff;
     border-top-right-radius: 4px;
 }
 .msg-item.assistant .bubble {
-    background: #fff;
-    color: #1f2937;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    color: var(--c-text-1);
+    border: 1px solid var(--c-border);
     border-top-left-radius: 4px;
 }
 .typing span {
@@ -742,19 +972,20 @@ watch(messages, () => {
 /* ===== 底部输入 ===== */
 .chat-footer {
     padding: 12px 14px;
-    border-top: 1px solid #f3f4f6;
-    background: #fff;
+    border-top: 1px solid var(--c-border);
+    background: var(--c-bg-panel);
     flex-shrink: 0;
 }
 .chat-footer :deep(.el-input__wrapper) {
     border-radius: 999px 0 0 999px;
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
     border-right: none;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .chat-footer :deep(.el-input__wrapper.is-focus) {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-color: var(--brand-ai);
 }
 .chat-footer :deep(.el-input-group__append) {

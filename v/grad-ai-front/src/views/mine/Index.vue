@@ -52,14 +52,18 @@
                 <div class="verify-text">
                     <h2>学生认证</h2>
                     <p v-if="isVerified">已认证 · 学号 {{ maskedStudentNo }}</p>
-                    <p v-else>提交学号完成认证，认证成功可获得 5 点信用积分</p>
+                    <p v-else-if="isPending">认证申请审核中，请耐心等待管理员审核</p>
+                    <p v-else-if="isRejected">上次认证未通过，请核对学号后重新提交</p>
+                    <p v-else>提交学号完成认证，审核通过后可发帖评论并获得 5 点信用积分</p>
                 </div>
                 <span v-if="isVerified" class="verify-badge">已认证</span>
+                <span v-else-if="isPending" class="verify-badge badge-pending">审核中</span>
+                <span v-else-if="isRejected" class="verify-badge badge-rejected">未通过</span>
             </div>
-            <div v-if="!isVerified" class="verify-form">
+            <div v-if="!isVerified && !isPending" class="verify-form">
                 <el-input v-model="studentNo" placeholder="请输入 8-12 位学号" maxlength="12" />
                 <el-button type="primary" :loading="verifyLoading" :disabled="!studentNo.trim()" @click="submitVerify">
-                    立即认证
+                    {{ isRejected ? '重新提交' : '提交审核' }}
                 </el-button>
             </div>
         </section>
@@ -138,7 +142,7 @@
                     <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
                 </el-form-item>
                 <el-form-item label="新密码" prop="newPassword">
-                    <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="6-20 位" />
+                    <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="6-12 位，含大小写字母和数字" />
                 </el-form-item>
                 <el-form-item label="确认新密码" prop="confirmPassword">
                     <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" />
@@ -179,6 +183,7 @@ import {
     Warning
 } from '@element-plus/icons-vue'
 import { getUserInfo, getUserStats, updateUserInfo, uploadAvatar, changePassword, verifyStudent } from '@/api/user'
+import { passwordValidator } from '@/utils/passwordRule'
 
 const router = useRouter()
 
@@ -193,6 +198,8 @@ const avatarInput = ref(null)
 const studentNo = ref('')
 const verifyLoading = ref(false)
 const isVerified = computed(() => userInfo.value.verifyStatus === 'VERIFIED')
+const isPending = computed(() => userInfo.value.verifyStatus === 'PENDING')
+const isRejected = computed(() => userInfo.value.verifyStatus === 'REJECTED')
 const maskedStudentNo = computed(() => {
     const no = userInfo.value.studentNo || ''
     return no.length >= 6 ? `${no.slice(0, 3)}****${no.slice(-2)}` : no
@@ -202,7 +209,7 @@ const submitVerify = async () => {
     verifyLoading.value = true
     try {
         const res = await verifyStudent(studentNo.value.trim())
-        ElMessage.success(res.msg || '学生认证成功')
+        ElMessage.success(res.msg || '认证申请已提交，请等待管理员审核')
         studentNo.value = ''
         await fetchUserInfo()
     } finally {
@@ -241,10 +248,7 @@ const validateConfirm = (rule, value, callback) => {
 }
 const passwordRules = {
     oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-    newPassword: [
-        { required: true, message: '请输入新密码', trigger: 'blur' },
-        { min: 6, max: 20, message: '新密码长度需为 6-20 位', trigger: 'blur' }
-    ],
+    newPassword: [passwordValidator],
     confirmPassword: [{ required: true, validator: validateConfirm, trigger: 'blur' }]
 }
 
@@ -367,16 +371,28 @@ onMounted(fetchUserInfo)
     display: flex;
     align-items: center;
     gap: 20px;
-    padding: 24px;
+    padding: 28px 26px;
     position: relative;
     overflow: hidden;
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-2);
 }
 .profile-card::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: var(--brand-primary-soft);
-    opacity: 0.55;
+    background: linear-gradient(115deg, var(--brand-primary-soft) 0%, var(--c-bg-panel) 62%);
+    pointer-events: none;
+}
+.profile-card::after {
+    content: '';
+    position: absolute;
+    right: -70px;
+    top: -100px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--brand-cyan-soft), transparent 70%);
     pointer-events: none;
 }
 .avatar-wrap,
@@ -391,84 +407,95 @@ onMounted(fetchUserInfo)
     position: relative;
 }
 .avatar {
-    background: var(--brand-primary-soft);
+    background: var(--c-bg-panel);
     color: var(--brand-primary);
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 600;
-    border: 2px solid #fff;
-    box-shadow: 0 0 0 1px #d9e8f8;
+    border: 3px solid var(--c-bg-panel);
+    box-shadow: 0 0 0 2px var(--brand-primary), 0 6px 18px rgba(46, 124, 230, 0.22);
 }
 .avatar-mask {
     position: absolute;
     right: -2px;
     bottom: -2px;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
-    background: var(--brand-primary);
+    background: var(--brand-primary-grad);
     color: #fff;
     font-size: 13px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid #fff;
+    border: 2px solid var(--c-bg-panel);
 }
 .profile-info {
     flex: 1;
     min-width: 0;
 }
 .nickname {
-    font-size: 20px;
+    font-size: var(--text-2xl);
     font-weight: 700;
-    color: #111827;
-    margin-bottom: 5px;
+    color: var(--c-text-1);
+    margin-bottom: 6px;
 }
 .profile-sub {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
-    color: #6b7280;
-    margin-bottom: 12px;
+    font-size: var(--text-sm);
+    color: var(--c-text-2);
+    margin-bottom: 14px;
     flex-wrap: wrap;
 }
 .profile-sub .dot {
-    color: #d1d5db;
+    color: var(--c-text-3);
 }
 .stats {
     display: flex;
-    gap: 26px;
+    gap: 0;
 }
 .stat-item {
     display: flex;
-    align-items: baseline;
-    gap: 5px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0 22px;
+    border-right: 1px solid var(--c-border);
+}
+.stat-item:first-child {
+    padding-left: 0;
+}
+.stat-item:last-child {
+    border-right: none;
 }
 .stat-value {
-    font-size: 16px;
-    font-weight: 600;
-    color: #111827;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--c-text-1);
+    font-variant-numeric: tabular-nums;
 }
 .stat-label {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
 }
 .edit-btn {
     margin-left: auto;
     align-self: flex-start;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     flex-shrink: 0;
 }
 
 .verified-badge {
     margin-left: 8px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: #e8f7ee;
-    color: #246b52;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--brand-green-soft);
+    color: var(--brand-green);
     font-size: 11px;
     font-weight: 600;
     vertical-align: middle;
+    border: 1px solid var(--brand-green-soft);
 }
 
 .verify-card {
@@ -499,20 +526,28 @@ onMounted(fetchUserInfo)
 .verify-text h2 {
     font-size: 15px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     margin-bottom: 3px;
 }
 .verify-text p {
     font-size: 12.5px;
-    color: #6b7280;
+    color: var(--c-text-3);
 }
 .verify-badge {
     padding: 4px 10px;
-    border-radius: 999px;
-    background: #e8f7ee;
-    color: #246b52;
+    border-radius: var(--radius-pill);
+    background: var(--brand-green-soft);
+    color: var(--brand-green);
     font-size: 12px;
     font-weight: 600;
+}
+.verify-badge.badge-pending {
+    background: rgba(217, 119, 6, 0.12);
+    color: var(--c-warning);
+}
+.verify-badge.badge-rejected {
+    background: rgba(224, 82, 96, 0.12);
+    color: var(--c-danger);
 }
 .verify-form {
     display: flex;
@@ -532,22 +567,23 @@ onMounted(fetchUserInfo)
     align-items: center;
     gap: 12px;
     padding: 15px 20px;
-    font-size: 14px;
-    color: #374151;
-    border-bottom: 1px solid #f5f6f7;
+    font-size: var(--text-md);
+    color: var(--c-text-2);
+    border-bottom: 1px solid var(--c-border);
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .menu-item:last-child {
     border-bottom: none;
 }
 .menu-item:hover {
-    background: #fafbfc;
+    background: var(--c-bg-hover);
+    color: var(--brand-primary);
 }
 .menu-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-s);
     background: var(--brand-primary-soft);
     color: var(--brand-primary);
     display: inline-flex;
@@ -555,17 +591,25 @@ onMounted(fetchUserInfo)
     justify-content: center;
     font-size: 16px;
     flex-shrink: 0;
+    transition: transform var(--dur) var(--ease);
+}
+.menu-item:hover .menu-icon {
+    transform: scale(1.08);
 }
 .menu-item.danger {
-    color: #ef4444;
+    color: var(--c-danger);
+}
+.menu-item.danger:hover {
+    background: rgba(224, 82, 96, 0.08);
+    color: var(--c-danger);
 }
 .menu-item.danger .menu-icon {
-    background: #fef2f2;
-    color: #ef4444;
+    background: rgba(224, 82, 96, 0.12);
+    color: var(--c-danger);
 }
 .arrow {
     margin-left: auto;
-    color: #c7ccd4;
+    color: var(--c-text-3);
     font-size: 15px;
 }
 .file-input {
@@ -582,8 +626,11 @@ onMounted(fetchUserInfo)
         margin-left: 0;
         align-self: center;
     }
-    .stats {
-        gap: 18px;
+    .stat-item {
+        padding: 0 12px;
+    }
+    .stat-item:first-child {
+        padding-left: 0;
     }
 }
 </style>

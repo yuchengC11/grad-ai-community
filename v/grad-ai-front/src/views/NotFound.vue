@@ -31,12 +31,12 @@
     margin-top: 14px;
     font-size: 20px;
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .desc {
     margin-top: 8px;
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
 }
 .actions {
     margin-top: 24px;
@@ -60,9 +60,9 @@
     background: var(--brand-primary-dark);
 }
 .ghost-btn {
-    border: 1px solid #e5e7eb;
-    background: #fff;
-    color: #4b5563;
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-panel);
+    color: var(--c-text-2);
     font-size: 13.5px;
     font-family: inherit;
     padding: 9px 20px;

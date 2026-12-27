@@ -58,6 +58,10 @@ public class ReportController {
         if (reason.length() > 200) {
             return Result.fail(400, "举报原因过长");
         }
+        String detail = body.getDetail() == null ? null : body.getDetail().trim();
+        if (detail != null && detail.length() > 500) {
+            return Result.fail(400, "补充说明不能超过500字");
+        }
 
         Long targetUserId;
         if ("POST".equals(targetType)) {
@@ -97,7 +101,7 @@ public class ReportController {
         report.setTargetId(body.getTargetId());
         report.setTargetUserId(targetUserId);
         report.setReason(reason);
-        report.setDetail(body.getDetail() == null ? null : body.getDetail().trim());
+        report.setDetail(detail);
         report.setStatus("PENDING");
         reportMapper.insert(report);
         return Result.success("举报已提交，管理员会尽快处理");

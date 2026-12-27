@@ -27,7 +27,7 @@
 
                 <div class="field-label">新密码<span class="required">*</span></div>
                 <el-form-item prop="newPassword">
-                    <el-input v-model="form.newPassword" type="password" show-password placeholder="6-20 位" size="large" />
+                    <el-input v-model="form.newPassword" type="password" show-password placeholder="6-12 位，含大小写字母和数字" size="large" />
                 </el-form-item>
 
                 <div class="field-label">确认新密码<span class="required">*</span></div>
@@ -61,6 +61,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { resetPassword } from '@/api/user'
+import { passwordValidator } from '@/utils/passwordRule'
 
 const router = useRouter()
 const formRef = ref(null)
@@ -89,10 +90,7 @@ const rules = {
         { required: true, message: '请输入认证学号', trigger: 'blur' },
         { pattern: /^\d{8,12}$/, message: '学号需为 8-12 位数字', trigger: 'blur' }
     ],
-    newPassword: [
-        { required: true, message: '请输入新密码', trigger: 'blur' },
-        { min: 6, max: 20, message: '新密码长度需为 6-20 位', trigger: 'blur' }
-    ],
+    newPassword: [passwordValidator],
     confirmPassword: [{ required: true, validator: validateConfirm, trigger: 'blur' }]
 }
 
@@ -193,7 +191,7 @@ const submit = () => {
     padding: 4px 10px;
     border-radius: 6px;
     background: #eaf1fb;
-    color: #2878d0;
+    color: #2e7ce6;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1.6px;
@@ -239,7 +237,7 @@ const submit = () => {
 }
 
 :deep(.el-input__wrapper.is-focus) {
-    box-shadow: 0 0 0 1px #2e86e0 inset, 0 0 0 3px rgba(46, 134, 224, 0.13);
+    box-shadow: 0 0 0 1px #3b8df5 inset, 0 0 0 3px rgba(46, 134, 224, 0.13);
     background: #fff;
 }
 
@@ -249,7 +247,7 @@ const submit = () => {
     margin-top: 12px;
     border: none;
     border-radius: 10px;
-    background: linear-gradient(135deg, #2e86e0, #1c63bd);
+    background: linear-gradient(135deg, #3b8df5, #1e63c2);
     font-weight: 600;
     letter-spacing: 2px;
     box-shadow: 0 10px 24px rgba(40, 120, 208, 0.34);
@@ -263,7 +261,7 @@ const submit = () => {
 }
 
 .link {
-    color: #2878d0;
+    color: #2e7ce6;
     cursor: pointer;
     font-weight: 600;
 }

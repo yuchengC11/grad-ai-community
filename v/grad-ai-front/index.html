@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>grad-ai-front</title>
+    <meta name="theme-color" content="#f6f8fb" />
+    <title>毕业生 AI 互助社区</title>
+    <script>
+      // 防主题闪烁：在应用挂载前根据本地存储 / 系统偏好设置初始主题
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t !== 'dark' && t !== 'light') {
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.classList.toggle('dark', t === 'dark');
+        } catch (e) { /* 忽略异常，默认亮色 */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

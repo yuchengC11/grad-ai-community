@@ -3,7 +3,7 @@
 const KEY_PREFIX = 'aiChatSession_'
 const SYNC_EVENT = 'ai-session-updated'
 
-export const AI_GREETING = '你好呀！我是你的 AI 助手，有什么问题都可以问我～'
+export const AI_GREETING = '你好，这里是芽芽，你的 AI 助手～找工作、考研、考公，有什么需要都可以和我交流！'
 
 const currentUserId = () => localStorage.getItem('userId') || 'guest'
 

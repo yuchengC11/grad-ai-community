@@ -116,7 +116,7 @@ onMounted(load)
 
 <style scoped>
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;
@@ -132,18 +132,18 @@ onMounted(load)
 }
 .report-type {
     font-size: 12.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
 }
 .report-time {
     margin-left: auto;
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .report-target {
     margin-top: 10px;
     font-size: 15px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     line-height: 1.5;
 }
 .report-target.clickable {
@@ -156,16 +156,16 @@ onMounted(load)
 .report-reason {
     margin-top: 6px;
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     line-height: 1.6;
 }
 .report-detail {
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .report-pending {
     margin-top: 8px;
     font-size: 13px;
-    color: #b45309;
+    color: var(--c-warning);
 }
 .report-handle {
     margin-top: 8px;

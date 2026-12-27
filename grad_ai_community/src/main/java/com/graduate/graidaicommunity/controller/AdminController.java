@@ -54,6 +54,8 @@ public class AdminController {
                 new LambdaQueryWrapper<Post>().ge(Post::getCreateTime, LocalDate.now().atStartOfDay())));
         stats.put("pendingReportCount", reportMapper.selectCount(
                 new LambdaQueryWrapper<Report>().eq(Report::getStatus, "PENDING")));
+        stats.put("pendingVerifyCount", userService.count(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getVerifyStatus, "PENDING")));
         return Result.success(stats);
     }
 
@@ -200,6 +202,14 @@ public class AdminController {
     @PutMapping("/user/{id}/role")
     public Result<?> updateUserRole(@PathVariable Long id, @RequestParam String role) {
         return userService.updateRole(id, role);
+    }
+
+    /**
+     * 审核学生认证：approved=true 通过，false 驳回
+     */
+    @PutMapping("/user/{id}/verify")
+    public Result<?> reviewUserVerify(@PathVariable Long id, @RequestParam boolean approved) {
+        return userService.reviewStudentVerify(id, approved);
     }
 
     private Map<Long, String> nicknameMap(List<Long> userIds) {

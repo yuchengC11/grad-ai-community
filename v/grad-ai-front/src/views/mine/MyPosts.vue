@@ -92,7 +92,7 @@ onMounted(getList)
 
 <style scoped>
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;
@@ -109,7 +109,7 @@ onMounted(getList)
     background: none;
     padding: 2px 0;
     font-size: 12.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     cursor: pointer;
     font-family: inherit;
     transition: color 0.2s;
@@ -118,7 +118,7 @@ onMounted(getList)
     color: var(--brand-primary);
 }
 .owner-btn.danger {
-    color: #ef4444;
+    color: var(--c-danger);
 }
 .pagination-wrap {
     display: flex;

@@ -2,8 +2,8 @@
     <div class="page-container ai-page">
         <div class="page-header ai-header">
             <div>
-                <h1 class="page-title">AI 学习助手</h1>
-                <p class="page-desc">选择场景后提问，AI 会给出更针对性的建议</p>
+                <h1 class="page-title">芽芽 · AI 学习助手</h1>
+                <p class="page-desc">我是芽芽，住在这个社区的毕业班小精灵。选择场景后提问，我会给出更针对性的建议</p>
             </div>
             <button class="ghost-btn" @click="resetChat">清空对话</button>
         </div>
@@ -16,7 +16,7 @@
                     class="scenario-chip"
                     :class="{ active: currentPersona === p.key }"
                     @click="currentPersona = p.key"
-                >{{ p.label }}</span>
+                >{{ p.emoji }} {{ p.label }}</span>
             </div>
 
             <div class="chat-window" ref="chatRef">
@@ -26,20 +26,32 @@
                     class="msg-row"
                     :class="item.role"
                 >
-                    <div v-if="item.role === 'ai'" class="msg-avatar">AI</div>
-                    <div class="bubble">
-                        <div
-                            v-if="item.role === 'ai' && item.done"
-                            class="md"
-                            v-html="renderMarkdown(item.content)"
-                        ></div>
-                        <template v-else>{{ item.content }}</template>
-                    </div>
+                    <template v-if="item.role !== 'ai' || item.content || item.done">
+                        <div v-if="item.role === 'ai'" class="msg-avatar">芽</div>
+                        <div class="bubble">
+                            <div
+                                v-if="item.role === 'ai' && item.done"
+                                class="md"
+                                v-html="renderMarkdown(item.content)"
+                            ></div>
+                            <template v-else>{{ item.content }}</template>
+                        </div>
+                    </template>
                 </div>
 
-                <div v-if="loading" class="msg-row ai">
-                    <div class="msg-avatar">AI</div>
+                <div v-if="loading && !streamingStarted" class="msg-row ai">
+                    <div class="msg-avatar">芽</div>
                     <div class="bubble typing">思考中<span>.</span><span>.</span><span>.</span></div>
+                </div>
+
+                <div v-if="chatList.length <= 1" class="quick-questions">
+                    <span class="quick-label">试试这样问：</span>
+                    <span
+                        v-for="q in quickQuestions"
+                        :key="q"
+                        class="quick-chip"
+                        @click="askQuick(q)"
+                    >{{ q }}</span>
                 </div>
             </div>
 
@@ -63,10 +75,10 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { aiChat } from '@/api/ai'
+import { aiChatStream } from '@/api/ai'
 import { AI_GREETING, loadAiSession, saveAiSession, subscribeAiSession } from '@/utils/aiSession'
 
 marked.setOptions({ breaks: true, gfm: true })
@@ -81,19 +93,32 @@ const renderMarkdown = (text) => {
 const chatRef = ref(null)
 const inputText = ref('')
 const loading = ref(false)
-const typing = ref(false)
 const currentPersona = ref('employment')
 
-let typeTimer = null
 let msgId = 0
+// 流式请求的中断控制器：清空对话或离开页面时主动断开
+let streamController = null
 
 const personas = [
-    { key: '', label: '通用问答' },
-    { key: 'employment', label: '就业建议' },
-    { key: 'postgraduate', label: '考研经验' },
-    { key: 'civil', label: '考公备考' },
-    { key: 'job', label: '求职感悟' }
+    { key: '', label: '通用问答', emoji: '💬' },
+    { key: 'employment', label: '就业建议', emoji: '💼' },
+    { key: 'postgraduate', label: '考研经验', emoji: '📚' },
+    { key: 'civil', label: '考公备考', emoji: '🏛️' },
+    { key: 'job', label: '求职感悟', emoji: '🌱' }
 ]
+
+// 首次进入时的示例问题，降低提问门槛
+const quickQuestions = [
+    '帮我修改一段简历自我评价',
+    '考研 408 如何安排 6 个月复习计划',
+    '公务员行测怎么提分',
+    '第一份工作如何选择 Offer'
+]
+const askQuick = (question) => {
+    if (loading.value) return
+    inputText.value = question
+    send()
+}
 
 // 与悬浮助手共用同一份会话记录
 const storedChat = loadAiSession()
@@ -117,6 +142,12 @@ const persistChat = () => {
     )
 }
 
+// 最后一条 AI 消息已开始流入内容时，隐藏"思考中"占位
+const streamingStarted = computed(() => {
+    const last = chatList.value[chatList.value.length - 1]
+    return !!last && last.role === 'ai' && !last.done && !!last.content
+})
+
 watch(() => chatList.value.length, persistChat)
 watch(currentPersona, persistChat)
 
@@ -124,7 +155,7 @@ watch(currentPersona, persistChat)
 let unsubscribeSession = null
 onMounted(() => {
     unsubscribeSession = subscribeAiSession((session) => {
-        if (loading.value || typing.value) return
+        if (loading.value) return
         const incoming = session.messages || []
         if (!incoming.length) return
         const current = chatList.value
@@ -150,17 +181,16 @@ const scrollToBottom = () => {
     })
 }
 
-const stopTyping = () => {
-    if (typeTimer) {
-        clearInterval(typeTimer)
-        typeTimer = null
+const stopStream = () => {
+    if (streamController) {
+        streamController.abort()
+        streamController = null
     }
-    typing.value = false
+    loading.value = false
 }
 
 const resetChat = () => {
-    stopTyping()
-    loading.value = false
+    stopStream()
     inputText.value = ''
     chatList.value = [{ id: msgId++, role: 'ai', content: AI_GREETING, done: true }]
     persistChat()
@@ -191,51 +221,49 @@ const send = async () => {
     const history = buildHistory()
     chatList.value.push({ id: msgId++, role: 'user', content: text })
     inputText.value = ''
+
+    // 先占一个空气泡，流式分片到达后逐字往里填
+    const aiMsg = { id: msgId++, role: 'ai', content: '', done: false }
+    chatList.value.push(aiMsg)
     loading.value = true
     scrollToBottom()
 
+    streamController = new AbortController()
     try {
-        const res = await aiChat({
-            question: text,
-            history,
-            persona: currentPersona.value
-        })
-        const fullAnswer = res?.data || '抱歉，AI 没有返回内容，请稍后再试'
-
-        const aiMsg = { id: msgId++, role: 'ai', content: '', done: false }
-        chatList.value.push(aiMsg)
-        loading.value = false
-        typing.value = true
-
-        let index = 0
-        const step = fullAnswer.length > 400 ? 3 : 1
-        typeTimer = setInterval(() => {
-            if (index < fullAnswer.length) {
-                const msg = chatList.value.find((item) => item.id === aiMsg.id)
-                if (msg) msg.content = fullAnswer.slice(0, index + step)
-                index += step
-                scrollToBottom()
-            } else {
-                const msg = chatList.value.find((item) => item.id === aiMsg.id)
-                if (msg) msg.done = true
-                stopTyping()
-                persistChat()
+        await aiChatStream(
+            { question: text, history, persona: currentPersona.value },
+            {
+                signal: streamController.signal,
+                onChunk: (fullText) => {
+                    const msg = chatList.value.find((item) => item.id === aiMsg.id)
+                    if (msg) msg.content = fullText
+                    scrollToBottom()
+                }
             }
-        }, 18)
+        )
+        const msg = chatList.value.find((item) => item.id === aiMsg.id)
+        if (msg) {
+            msg.content = msg.content || '芽芽没有返回内容，请稍后再试'
+            msg.done = true
+        }
     } catch (error) {
+        // 用户主动中断（清空对话/离开页面）不算错误
+        if (error?.name === 'AbortError') return
+        const msg = chatList.value.find((item) => item.id === aiMsg.id)
+        if (msg) {
+            msg.content = msg.content || resolveErrorText(error)
+            msg.done = true
+        }
+    } finally {
+        streamController = null
         loading.value = false
-        chatList.value.push({
-            id: msgId++,
-            role: 'ai',
-            content: resolveErrorText(error),
-            done: true
-        })
+        persistChat()
         scrollToBottom()
     }
 }
 
 onBeforeUnmount(() => {
-    stopTyping()
+    stopStream()
     unsubscribeSession?.()
     persistChat()
 })
@@ -252,18 +280,18 @@ onBeforeUnmount(() => {
     gap: 16px;
 }
 .ghost-btn {
-    border: 1px solid #e5e7eb;
-    background: #fff;
-    color: #4b5563;
-    font-size: 13px;
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-panel);
+    color: var(--c-text-2);
+    font-size: var(--text-sm);
     padding: 7px 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     cursor: pointer;
     font-family: inherit;
-    transition: all 0.2s;
+    transition: all var(--dur) var(--ease);
 }
 .ghost-btn:hover {
-    border-color: #d8d1f2;
+    border-color: var(--brand-ai);
     color: var(--brand-ai);
     background: var(--brand-ai-soft);
 }
@@ -280,24 +308,24 @@ onBeforeUnmount(() => {
     display: flex;
     gap: 8px;
     padding: 14px 18px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--c-border);
     overflow-x: auto;
     flex-shrink: 0;
 }
 .scenario-chip {
     padding: 5px 14px;
-    border-radius: 999px;
-    font-size: 13px;
-    color: #4b5563;
-    background: #f6f7f9;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+    color: var(--c-text-2);
+    background: var(--c-bg-soft);
     border: 1px solid transparent;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.2s;
+    transition: all var(--dur) var(--ease);
 }
 .scenario-chip:hover {
     color: var(--brand-ai);
-    border-color: #d8d1f2;
+    border-color: var(--brand-ai);
 }
 .scenario-chip.active {
     background: var(--brand-ai-soft);
@@ -332,34 +360,36 @@ onBeforeUnmount(() => {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--brand-ai-soft);
-    color: var(--brand-ai);
+    background: var(--brand-ai-grad);
+    color: #fff;
     font-size: 12px;
     font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    box-shadow: var(--shadow-1);
 }
 .bubble {
     padding: 10px 14px;
-    border-radius: 12px;
-    font-size: 14px;
+    border-radius: var(--radius-m);
+    font-size: var(--text-md);
     line-height: 1.7;
     white-space: normal;
     word-break: break-word;
     overflow-wrap: anywhere;
+    box-shadow: var(--shadow-1);
 }
 .user .bubble {
-    background: var(--brand-ai);
+    background: var(--brand-primary-grad);
     color: #fff;
     white-space: pre-wrap;
     border-top-right-radius: 4px;
 }
 .ai .bubble {
-    background: #fafbfc;
-    color: #1f2937;
-    border: 1px solid #eef0f2;
+    background: linear-gradient(135deg, var(--brand-ai-soft) 0%, var(--c-bg-panel) 100%);
+    color: var(--c-text-1);
+    border: 1px solid var(--c-border);
     border-top-left-radius: 4px;
 }
 .bubble :deep(p) {
@@ -382,19 +412,19 @@ onBeforeUnmount(() => {
     margin-bottom: 0;
 }
 .bubble :deep(strong) {
-    color: #111827;
+    color: inherit;
     font-weight: 600;
 }
 .bubble :deep(h1),
 .bubble :deep(h2),
 .bubble :deep(h3) {
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 600;
-    color: #111827;
+    color: inherit;
     margin: 8px 0 6px;
 }
 .bubble :deep(code) {
-    background: #f3f4f6;
+    background: color-mix(in srgb, var(--brand-primary) 9%, var(--c-bg-soft));
     padding: 1px 5px;
     border-radius: 4px;
     font-size: 12.5px;
@@ -413,30 +443,60 @@ onBeforeUnmount(() => {
     50% { opacity: 1; }
 }
 
+.quick-questions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 42px 6px;
+}
+.quick-label {
+    font-size: var(--text-xs);
+    color: var(--c-text-3);
+}
+.quick-chip {
+    font-size: var(--text-sm);
+    color: var(--brand-ai);
+    background: var(--brand-ai-soft);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    padding: 5px 13px;
+    cursor: pointer;
+    transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.quick-chip:hover {
+    border-color: var(--brand-ai);
+    transform: translateY(-1px);
+}
+
 .input-bar {
     display: flex;
     gap: 10px;
     padding: 12px 16px;
-    border-top: 1px solid #f3f4f6;
-    background: #fff;
+    border-top: 1px solid var(--c-border);
+    /* 毛玻璃粘底输入栏 */
+    background: color-mix(in srgb, var(--c-bg-panel) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     flex-shrink: 0;
 }
 .input-bar .el-input {
     flex: 1;
 }
 .input-bar :deep(.el-input__wrapper) {
-    border-radius: 999px;
-    background: #f6f7f9;
+    border-radius: var(--radius-pill);
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .input-bar :deep(.el-input__wrapper.is-focus) {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-color: var(--brand-ai);
     box-shadow: 0 0 0 1px var(--brand-ai) inset;
 }
 .input-bar :deep(.el-button) {
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 0 22px;
 }
 

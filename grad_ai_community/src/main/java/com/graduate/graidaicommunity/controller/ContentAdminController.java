@@ -105,9 +105,15 @@ public class ContentAdminController {
         if (body.getContent() != null && trim(body.getContent()).isEmpty()) {
             return Result.fail(400, "公告内容不能为空");
         }
+        // 与新增接口保持一致的长度校验（BUG-008）
+        String title = body.getTitle() == null ? null : trim(body.getTitle());
+        String content = body.getContent() == null ? null : trim(body.getContent());
+        if ((title != null && title.length() > 120) || (content != null && content.length() > 1000)) {
+            return Result.fail(400, "公告标题或内容超出长度限制");
+        }
         body.setId(id);
-        body.setTitle(body.getTitle() == null ? null : trim(body.getTitle()));
-        body.setContent(body.getContent() == null ? null : trim(body.getContent()));
+        body.setTitle(title);
+        body.setContent(content);
         body.setUpdateTime(LocalDateTime.now());
         announcementMapper.updateById(body);
         return Result.success("公告已更新");

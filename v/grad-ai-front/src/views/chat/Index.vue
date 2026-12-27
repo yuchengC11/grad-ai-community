@@ -240,7 +240,7 @@ onMounted(async () => {
 
 <style scoped>
 .chat-page {
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
 }
 .chat-shell {
     max-width: 1120px;
@@ -264,16 +264,16 @@ onMounted(async () => {
 .sidebar-head h2 {
     font-size: 16px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .search-user {
     padding: 0 12px 10px;
 }
 .search-user :deep(.el-input__wrapper) {
     border-radius: 999px;
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
 }
 .contact-list {
     flex: 1;
@@ -290,14 +290,14 @@ onMounted(async () => {
     transition: background 0.2s;
 }
 .contact-item:hover {
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
 }
 .contact-item.active {
     background: var(--brand-primary-soft);
 }
 .contact-avatar {
     flex-shrink: 0;
-    background: #e6effb;
+    background: var(--brand-primary-soft);
     color: var(--brand-primary);
     font-weight: 600;
     font-size: 13px;
@@ -306,7 +306,7 @@ onMounted(async () => {
     flex: 1;
     min-width: 0;
     font-size: 13.5px;
-    color: #1f2937;
+    color: var(--c-text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -320,7 +320,7 @@ onMounted(async () => {
     height: 18px;
     padding: 0 5px;
     border-radius: 999px;
-    background: #ef4444;
+    background: var(--c-danger);
     color: #fff;
     font-size: 11px;
     display: inline-flex;
@@ -345,7 +345,7 @@ onMounted(async () => {
     align-items: center;
     justify-content: space-between;
     padding: 12px 18px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--c-bg-soft);
     flex-shrink: 0;
 }
 .header-left {
@@ -356,7 +356,7 @@ onMounted(async () => {
 }
 .header-left .contact-name {
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     flex: none;
 }
 .messages {
@@ -365,7 +365,7 @@ onMounted(async () => {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    background: #fafbfc;
+    background: var(--c-bg-soft);
 }
 .msg {
     display: flex;
@@ -381,35 +381,37 @@ onMounted(async () => {
     align-self: flex-start;
 }
 .bubble {
-    padding: 9px 14px;
-    border-radius: 12px;
+    padding: 10px 15px;
+    border-radius: var(--radius-m);
     font-size: 14px;
-    line-height: 1.6;
+    line-height: 1.65;
     word-break: break-word;
+    box-shadow: var(--shadow-1);
 }
 .msg.self .bubble {
-    background: var(--brand-primary);
+    background: var(--brand-primary-grad);
     color: #fff;
     border-bottom-right-radius: 4px;
+    box-shadow: 0 4px 14px rgba(46, 124, 230, 0.22);
 }
 .msg.other .bubble {
-    background: #fff;
-    color: #1f2937;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    color: var(--c-text-1);
+    border: 1px solid var(--c-border);
     border-bottom-left-radius: 4px;
 }
 .time {
     margin-top: 4px;
     padding: 0 4px;
     font-size: 11.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .input-area {
     display: flex;
     gap: 10px;
     padding: 12px 16px;
-    border-top: 1px solid #f3f4f6;
-    background: #fff;
+    border-top: 1px solid var(--c-bg-soft);
+    background: var(--c-bg-panel);
     flex-shrink: 0;
 }
 .input-area .el-input {
@@ -417,13 +419,13 @@ onMounted(async () => {
 }
 .input-area :deep(.el-input__wrapper) {
     border-radius: 999px;
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
 }
 .loading-text {
     text-align: center;
-    color: #9ca3af;
+    color: var(--c-text-3);
     font-size: 13px;
     padding: 16px;
 }

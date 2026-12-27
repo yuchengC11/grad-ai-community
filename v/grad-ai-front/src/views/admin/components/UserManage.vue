@@ -30,9 +30,10 @@
             </el-table-column>
             <el-table-column label="学生认证" width="110">
                 <template #default="{ row }">
-                    <el-tag :type="row.verifyStatus === 'VERIFIED' ? 'success' : 'info'" size="small">
-                        {{ row.verifyStatus === 'VERIFIED' ? '已认证' : '未认证' }}
-                    </el-tag>
+                    <el-tag v-if="row.verifyStatus === 'VERIFIED'" type="success" size="small">已认证</el-tag>
+                    <el-tag v-else-if="row.verifyStatus === 'PENDING'" type="warning" size="small">待审核</el-tag>
+                    <el-tag v-else-if="row.verifyStatus === 'REJECTED'" type="danger" size="small">未通过</el-tag>
+                    <el-tag v-else type="info" size="small">未认证</el-tag>
                 </template>
             </el-table-column>
             <el-table-column label="信用分" width="90">
@@ -45,9 +46,13 @@
             <el-table-column label="注册时间" width="150">
                 <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="210" fixed="right">
+            <el-table-column label="操作" width="270" fixed="right">
                 <template #default="{ row }">
                     <template v-if="row.id !== currentUserId">
+                        <template v-if="row.verifyStatus === 'PENDING'">
+                            <el-button type="success" link @click="handleReview(row, true)">通过认证</el-button>
+                            <el-button type="danger" link @click="handleReview(row, false)">驳回</el-button>
+                        </template>
                         <el-button
                             :type="row.role === 'ADMIN' ? 'warning' : 'success'"
                             link
@@ -77,7 +82,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getAdminUsers, updateUserStatus, updateUserRole } from '@/api/admin'
+import { getAdminUsers, updateUserStatus, updateUserRole, reviewUserVerify } from '@/api/admin'
 import { formatTime } from '@/utils/format'
 
 const emit = defineEmits(['changed'])
@@ -107,6 +112,23 @@ const load = async () => {
 const search = () => {
     page.value = 1
     load()
+}
+
+const handleReview = async (row, approved) => {
+    const actionText = approved ? '通过' : '驳回'
+    try {
+        await ElMessageBox.confirm(
+            `确定${actionText}用户「${row.nickname}」的学生认证申请吗？`,
+            `${actionText}认证`,
+            { type: 'warning', confirmButtonText: actionText, cancelButtonText: '取消' }
+        )
+    } catch {
+        return
+    }
+    const res = await reviewUserVerify(row.id, approved)
+    ElMessage.success(res.msg || '操作成功')
+    await load()
+    emit('changed')
 }
 
 const handleToggleStatus = async (row) => {
@@ -152,7 +174,7 @@ onMounted(load)
 
 <style scoped>
 .credit-low {
-    color: #e5484d;
+    color: var(--c-danger);
     font-weight: 600;
 }
 </style>

@@ -120,7 +120,7 @@ onMounted(syncFromRoute)
 
 <style scoped>
 .search-page {
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     min-height: 100%;
 }
 .search-inner {
@@ -134,16 +134,16 @@ onMounted(syncFromRoute)
 .search-head h1 {
     font-size: 20px;
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
     margin-bottom: 4px;
 }
 .search-head p {
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
 }
 .history-panel {
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 12px;
     padding: 16px 18px;
     margin-bottom: 14px;
@@ -157,19 +157,19 @@ onMounted(syncFromRoute)
 .history-title {
     font-size: 14px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .history-clear {
     border: none;
     background: none;
     padding: 0;
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
     cursor: pointer;
     font-family: inherit;
 }
 .history-clear:hover {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 .history-tags {
     display: flex;
@@ -179,9 +179,9 @@ onMounted(syncFromRoute)
 }
 .history-tag {
     font-size: 13px;
-    color: #4b5563;
-    background: #f6f7f9;
-    border: 1px solid #eef0f2;
+    color: var(--c-text-2);
+    background: var(--c-bg-soft);
+    border: 1px solid var(--c-border);
     border-radius: 999px;
     padding: 4px 14px;
     cursor: pointer;
@@ -189,23 +189,23 @@ onMounted(syncFromRoute)
 }
 .history-tag:hover {
     color: var(--brand-primary);
-    border-color: #c3d9f3;
+    border-color: var(--c-border-strong);
     background: var(--brand-primary-soft);
 }
 .history-empty {
     margin-top: 10px;
     font-size: 13px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;
 }
 .empty-wrap {
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 12px;
     padding: 30px 20px 40px;
 }

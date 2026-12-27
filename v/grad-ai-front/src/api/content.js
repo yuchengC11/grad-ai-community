@@ -18,6 +18,11 @@ export function getJobs(params) {
     return request({ url: '/job/list', method: 'get', params })
 }
 
+/** 招聘详情（匿名可读，按 id 访问） */
+export function getJobDetail(id) {
+    return request({ url: `/job/detail/${id}`, method: 'get' })
+}
+
 /** 提交举报（需登录） */
 export function submitReport(data) {
     return request({ url: '/report', method: 'post', data })

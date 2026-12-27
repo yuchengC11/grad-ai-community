@@ -55,6 +55,11 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
 
         // 2. 保存评论记录（立即写Mysql，事务内）
         Long commenterId = UserContext.getUserId();
+        // 学生认证拦截：仅已认证用户可评论（管理员账号已被拦截器禁止评论）
+        SysUser commenter = userService.getById(commenterId);
+        if (commenter == null || !"VERIFIED".equals(commenter.getVerifyStatus())) {
+            return Result.fail(403, "请先完成学生认证后再评论");
+        }
         Comment comment = new Comment();
         comment.setPostId(dto.getPostId());
         comment.setUserId(commenterId);

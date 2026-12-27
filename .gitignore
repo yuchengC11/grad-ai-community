@@ -15,7 +15,7 @@ Thumbs.db
 # IDE /系统
 .idea/
 .vscode/
-* .iml
+*.iml
 
 # 临时文件 / 构建产物
 .tmp/
@@ -35,15 +35,19 @@ __pycache__/
 secrets/
 **/secrets/
 *.pem
-*.pem
 *.key
-*.p12*.pfx
+*.p12
+*.pfx
 
 # 数据库和本地配置
 config/database.*
-**/confiig/database.*
+**/config/database.*
 **/db.json
+
+# 真实配置文件（含密钥，禁止提交）；脱敏模板 .example 需跟踪，故单独放行
 application*.properties
+!**/*.properties.example
+grad_ai_community/src/main/resources/application.properties
 
 # 运行数据和浏览器配置
 grad_ai_community/logs/

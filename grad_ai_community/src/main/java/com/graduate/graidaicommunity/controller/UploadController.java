@@ -1,6 +1,7 @@
 package com.graduate.graidaicommunity.controller;
 
 import com.graduate.graidaicommunity.common.Result;
+import com.graduate.graidaicommunity.util.ImageValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,7 +46,19 @@ public class UploadController {
             return Result.fail(400, "仅支持jpg/png/gif/webp格式");
         }
 
-        String fileName = UUID.randomUUID().toString() + "." + ext;
+        // 内容校验：必须为真实图片（魔数 + 解码），不能只看扩展名（BUG-002）
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException e) {
+            return Result.fail(500, "图片上传失败");
+        }
+        String realType = ImageValidator.validate(bytes);
+        if (realType == null || !ImageValidator.ALLOWED_TYPES.contains(realType)) {
+            return Result.fail(400, "文件内容不是有效的图片（仅支持jpg/png/gif/webp）");
+        }
+
+        String fileName = UUID.randomUUID().toString() + "." + realType;
         try {
             String uploadPath = uploadLocalPath + File.separator + "images" + File.separator;
             File dir = new File(uploadPath);
@@ -54,7 +67,7 @@ public class UploadController {
             }
             // 必须用绝对路径：相对路径会被容器按临时目录解析，导致目录不存在而抛 IOException
             File dest = new File(dir, fileName).getAbsoluteFile();
-            file.transferTo(dest);
+            java.nio.file.Files.write(dest.toPath(), bytes);
             return Result.success("/uploads/images/" + fileName);
         } catch (IOException e) {
             return Result.fail(500, "图片上传失败");

@@ -26,6 +26,14 @@
 - JWT 拦截器完成登录校验，ThreadLocal 存储当前登录用户上下文
 - 文件上传本地存储，通过静态资源映射访问上传资源
 
+### 前端界面与主题
+
+- 采用「年轻校园社区风」设计：蓝青渐变品牌色、三级卡片阴影、统一圆角与 200ms 过渡动效
+- 全局设计令牌集中在 `src/styles/tokens.css`，通过 `html.dark` 切换亮 / 暗双主题
+- 支持亮色 / 暗色手动切换（顶栏图标），偏好保存在 localStorage，未设置时跟随系统；`index.html` 内置防闪烁脚本
+- 登录 / 忘记密码页为独立沉浸式深色视觉，注册页为左品牌视觉区 + 右表单卡的分栏布局
+- 断点适配 640 / 860 / 960 / 1280px，移动端隐藏侧栏与品牌视觉区
+
 ## 技术栈
 
 表格
@@ -54,7 +62,7 @@ grad-ai-community/
 │   │       └── util/                 # JWT工具、密码工具、Redis工具
 │   ├── src/main/resources/
 │   │   └── application.properties    # 项目配置文件
-│   ├── backup.sql                    # 数据库初始化脚本
+│   ├── init.sql                      # 数据库一键初始化脚本（16 张表 + 基础数据）
 │   └── pom.xml
 ├── v/grad-ai-front/                  # Vue3前端项目
 │   ├── src/
@@ -62,7 +70,8 @@ grad-ai-community/
 │   │   ├── components/               # 公共组件
 │   │   ├── api/                      # 接口请求封装
 │   │   ├── router/                   # 路由与登录守卫
-│   │   └── utils/request.js          # axios请求封装，Token统一注入
+│   │   ├── styles/tokens.css         # 全局设计令牌（亮/暗双主题变量）
+│   │   └── utils/                    # request.js（Token注入）、theme.js（主题切换）
 │   ├── public/
 │   ├── package.json
 │   └── vite.config.js                # 开发代理配置
@@ -81,32 +90,29 @@ grad-ai-community/
 
 ### 1. 初始化数据库
 
-```
-CREATE DATABASE IF NOT EXISTS gradaicommunity DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-```
-
-导入项目备份脚本：
+`init.sql` 已包含建库语句、16 张表的完整结构、分类/话题标签/公告基础数据以及一个默认管理员账号，**执行一次即可**：
 
 ```
-mysql -u root -p gradaicommunity < grad_ai_community/backup.sql
+mysql -u root -p --default-character-set=utf8mb4 < grad_ai_community/init.sql
 ```
 
-backup.sql 包含帖子分类、基础演示数据。
+- 默认管理员账号：`admin` / `Admin@123456`（首次登录后请立即修改密码）
+- 脚本使用 `CREATE TABLE IF NOT EXISTS` 与 `INSERT IGNORE`，可重复执行，不会清空已有数据
+- 若此前用旧版 `backup.sql` 建过库（表名/字段与代码不一致），建议新建空库并改用本脚本
 
 ### 2. 环境变量配置
 
-项目敏感信息通过环境变量注入，不在配置文件硬编码：
+仓库中只提供 `application.properties.example` 配置模板（不含任何真实密钥），可安全提交。真实的 `application.properties` 已加入 `.gitignore`，只在本地保存、不会上传。部署时复制模板并填写，敏感信息优先通过环境变量注入：
 
-表格
+| 环境变量 | 说明 | 对应配置项 |
+| --- | --- | --- |
+| DB_USERNAME | MySQL 用户名 | spring.datasource.username |
+| DB_PASSWORD | MySQL 密码 | spring.datasource.password |
+| DASHSCOPE_API_KEY | 阿里云百炼 API Key | openai.api.key |
+| JWT_SECRET | JWT 签名密钥 | jwt.secret |
+| REDIS_HOST / REDIS_PORT | Redis 地址 | spring.redis.* |
 
-| 环境变量 | 说明 |
-| --- | --- |
-| DB_USERNAME | MySQL 用户名 |
-| DB_PASSWORD | MySQL 密码 |
-| DASHSCOPE_API_KEY | 阿里云百炼 API Key |
-
-> 
-> JWT 密钥、Redis 连接信息支持环境变量覆盖，配置文件仅作为本地开发兜底。
+> 配置文件中的值为本地开发兜底（如 `jwt.secret` 的默认密钥），生产环境务必用环境变量覆盖。请勿将填写了真实密钥的 `application.properties` 提交或上传。
 
 ### 3. 启动后端（端口 8081）
 

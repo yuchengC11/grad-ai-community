@@ -2,7 +2,9 @@ package com.graduate.graidaicommunity.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.graduate.graidaicommunity.common.Result;
+import com.graduate.graidaicommunity.mapper.CategoryMapper;
 import com.graduate.graidaicommunity.mapper.TagMapper;
+import com.graduate.graidaicommunity.pojo.Category;
 import com.graduate.graidaicommunity.pojo.Tag;
 import com.graduate.graidaicommunity.service.PostService;
 import com.graduate.graidaicommunity.vo.TagCreateDTO;
@@ -28,6 +30,8 @@ public class TagController {
     @Resource
     private TagMapper tagMapper;
     @Resource
+    private CategoryMapper categoryMapper;
+    @Resource
     private PostService postService;
 
     /**
@@ -46,16 +50,11 @@ public class TagController {
     }
 
     /**
-     * 热门话题榜
+     * 热门话题榜：实时按当前在用帖子数统计，0 使用的话题不会出现，不会凑数占位。
      */
     @GetMapping("/hot")
     public Result<?> hot() {
-        LambdaQueryWrapper<Tag> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Tag::getStatus, "NORMAL")
-                .orderByDesc(Tag::getUseCount)
-                .orderByAsc(Tag::getId)
-                .last("LIMIT 10");
-        return Result.success(tagMapper.selectList(wrapper));
+        return Result.success(tagMapper.selectHotTags());
     }
 
     /**
@@ -82,6 +81,14 @@ public class TagController {
         }
         if (dto.getCategoryId() == null || dto.getCategoryId() <= 0) {
             return Result.fail(400, "请先选择发布栏目");
+        }
+        // 校验栏目真实存在且启用，避免挂载到不存在栏目的脏数据（BUG-011）
+        Category category = categoryMapper.selectById(dto.getCategoryId());
+        if (category == null) {
+            return Result.fail(400, "所选栏目不存在");
+        }
+        if (category.getStatus() != null && category.getStatus() != 1) {
+            return Result.fail(400, "所选栏目已停用");
         }
 
         // 同名话题全站唯一：命中则直接复用，避免「考研」「考研」重复建库

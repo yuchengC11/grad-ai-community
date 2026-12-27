@@ -263,8 +263,8 @@ onMounted(loadProfile)
     color: var(--brand-primary);
     font-size: 26px;
     font-weight: 600;
-    border: 2px solid #fff;
-    box-shadow: 0 0 0 1px #d9e8f8;
+    border: 2px solid var(--c-bg-panel);
+    box-shadow: 0 0 0 1px var(--c-border-strong);
 }
 .user-detail {
     flex: 1;
@@ -273,7 +273,7 @@ onMounted(loadProfile)
 .nickname {
     font-size: 20px;
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
     margin-bottom: 5px;
 }
 .user-sub {
@@ -281,12 +281,12 @@ onMounted(loadProfile)
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
     margin-bottom: 12px;
     flex-wrap: wrap;
 }
 .user-sub .dot {
-    color: #d1d5db;
+    color: var(--c-border-strong);
 }
 .stats {
     display: flex;
@@ -300,11 +300,11 @@ onMounted(loadProfile)
 .stat-value {
     font-size: 16px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .stat-label {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .chat-btn {
     flex-shrink: 0;
@@ -319,12 +319,12 @@ onMounted(loadProfile)
     align-self: flex-start;
 }
 .report-btn {
-    color: #b45309;
+    color: var(--c-warning);
 }
 .report-target {
     font-size: 14px;
     font-weight: 500;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .report-select {
     width: 100%;
@@ -338,10 +338,10 @@ onMounted(loadProfile)
 }
 .section-count {
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .skeleton-card {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 12px;

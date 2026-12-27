@@ -1,11 +1,15 @@
 package com.graduate.graidaicommunity.common;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @Slf4j
 @RestControllerAdvice
@@ -31,6 +35,34 @@ public class GlobalExceptionHandler {
     public Result<?> handleMissingParam(MissingServletRequestParameterException e){
         log.warn("缺少请求参数: {}", e.getParameterName());
         return Result.fail(400,"缺少参数："+e.getParameterName());
+    }
+
+    /** 请求方法不支持，如用 GET 调 POST 接口（BUG-014） */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public Result<?> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        log.warn("请求方法不支持: {}", e.getMethod());
+        return Result.fail(405, "不支持的请求方法：" + e.getMethod());
+    }
+
+    /** Content-Type 不支持，如接口要求 JSON 却提交表单（BUG-014） */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public Result<?> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
+        log.warn("不支持的Content-Type: {}", e.getContentType());
+        return Result.fail(415, "不支持的请求格式，请使用 application/json");
+    }
+
+    /** 请求体缺失或 JSON 格式错误（BUG-014） */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<?> handleMessageNotReadable(HttpMessageNotReadableException e) {
+        log.warn("请求体解析失败: {}", e.getMessage());
+        return Result.fail(400, "请求体格式不正确");
+    }
+
+    /** 上传文件超过全局 multipart 限制（BUG-003） */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<?> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+        log.warn("上传文件超过大小限制: {}", e.getMessage());
+        return Result.fail(400, "上传文件大小超出限制");
     }
 
     /** AI接口异常 */

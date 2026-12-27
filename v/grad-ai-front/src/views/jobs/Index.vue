@@ -32,7 +32,17 @@
                             <el-icon><Location /></el-icon>
                             {{ job.location || '地点待定' }}
                         </span>
-                        <span class="job-time">{{ formatTime(job.createTime) }}</span>
+                        <el-button
+                            v-if="job.sourceUrl"
+                            type="primary"
+                            link
+                            class="card-apply"
+                            @click.stop="apply(job)"
+                        >
+                            立即投递
+                            <el-icon><Promotion /></el-icon>
+                        </el-button>
+                        <span v-else class="job-time">{{ formatTime(job.createTime) }}</span>
                     </div>
                 </article>
             </div>
@@ -53,45 +63,23 @@
             </div>
         </div>
 
-        <el-dialog v-model="detailVisible" :title="current?.position || '招聘详情'" width="560px">
-            <template v-if="current">
-                <div class="detail-head">
-                    <span class="detail-company">{{ current.company }}</span>
-                    <span class="detail-salary">{{ current.salary || '面议' }}</span>
-                </div>
-                <p class="detail-meta">
-                    <el-icon><Location /></el-icon>
-                    {{ current.location || '地点待定' }}
-                    <span class="dot">·</span>
-                    {{ formatTime(current.createTime) }}
-                </p>
-                <div class="detail-desc">{{ current.description || '暂无岗位描述' }}</div>
-                <a
-                    v-if="current.sourceUrl"
-                    :href="current.sourceUrl"
-                    target="_blank"
-                    rel="noopener"
-                    class="detail-link"
-                >查看原招聘信息 / 立即投递</a>
-            </template>
-        </el-dialog>
     </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { Location, Search } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
+import { Location, Promotion, Search } from '@element-plus/icons-vue'
 import { getJobs } from '@/api/content'
 import { formatTime } from '@/utils/format'
 
+const router = useRouter()
 const pageSize = 12
 const loading = ref(false)
 const keyword = ref('')
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
-const detailVisible = ref(false)
-const current = ref(null)
 
 const load = async () => {
     loading.value = true
@@ -117,8 +105,13 @@ const search = () => {
 }
 
 const openDetail = (job) => {
-    current.value = job
-    detailVisible.value = true
+    router.push({ name: 'JobDetail', params: { id: job.id } })
+}
+
+const apply = (job) => {
+    if (job.sourceUrl) {
+        window.open(job.sourceUrl, '_blank', 'noopener,noreferrer')
+    }
 }
 
 onMounted(load)
@@ -126,7 +119,7 @@ onMounted(load)
 
 <style scoped>
 .jobs-page {
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     min-height: 100%;
 }
 .jobs-inner {
@@ -139,8 +132,8 @@ onMounted(load)
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 12px;
     padding: 18px 22px;
     margin-bottom: 16px;
@@ -150,9 +143,9 @@ onMounted(load)
 }
 .search-input :deep(.el-input__wrapper) {
     border-radius: 999px;
-    background: #f6f7f9;
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--c-border);
 }
 
 .job-grid {
@@ -162,15 +155,15 @@ onMounted(load)
     min-height: 120px;
 }
 .job-card {
-    background: #fff;
-    border: 1px solid #eef0f2;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 12px;
     padding: 16px 18px;
     cursor: pointer;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 .job-card:hover {
-    border-color: #c3d9f3;
+    border-color: var(--c-border-strong);
     box-shadow: 0 4px 14px rgba(40, 120, 208, 0.08);
 }
 .job-card-head {
@@ -182,7 +175,7 @@ onMounted(load)
 .job-title {
     font-size: 16px;
     font-weight: 600;
-    color: #111827;
+    color: var(--c-text-1);
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -197,13 +190,13 @@ onMounted(load)
 .job-company {
     margin-top: 4px;
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
 }
 .job-desc {
     margin-top: 10px;
     font-size: 12.8px;
     line-height: 1.6;
-    color: #9ca3af;
+    color: var(--c-text-3);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -213,12 +206,12 @@ onMounted(load)
 .job-card-foot {
     margin-top: 12px;
     padding-top: 10px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid var(--c-bg-soft);
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .job-meta {
     display: inline-flex;
@@ -235,50 +228,11 @@ onMounted(load)
     margin-top: 24px;
 }
 
-.detail-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-}
-.detail-company {
-    font-size: 15px;
-    font-weight: 600;
-    color: #111827;
-}
-.detail-salary {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--brand-green);
-}
-.detail-meta {
-    margin-top: 6px;
+.card-apply {
     font-size: 12.5px;
-    color: #9ca3af;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-.detail-meta .dot {
-    margin: 0 4px;
-}
-.detail-desc {
-    margin-top: 14px;
-    font-size: 13.5px;
-    line-height: 1.8;
-    color: #374151;
-    white-space: pre-wrap;
-    max-height: 320px;
-    overflow-y: auto;
-}
-.detail-link {
-    display: inline-block;
-    margin-top: 16px;
-    color: var(--brand-primary);
-    font-size: 13.5px;
-}
-.detail-link:hover {
-    text-decoration: underline;
+    font-weight: 600;
+    height: auto;
+    padding: 0;
 }
 
 @media (max-width: 720px) {

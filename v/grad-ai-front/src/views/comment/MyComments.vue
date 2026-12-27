@@ -116,7 +116,7 @@ onMounted(load)
 }
 .comment-target {
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -131,12 +131,12 @@ onMounted(load)
 .comment-time {
     flex-shrink: 0;
     font-size: 12.5px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .comment-content {
     margin-top: 10px;
     font-size: 14.5px;
-    color: #1f2937;
+    color: var(--c-text-1);
     line-height: 1.7;
     word-break: break-word;
 }
@@ -146,10 +146,10 @@ onMounted(load)
     margin-top: 6px;
 }
 .delete-btn {
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .delete-btn:hover {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 .empty-panel {
     padding: 26px 20px 36px;

@@ -223,10 +223,10 @@ onMounted(load)
     text-decoration: underline;
 }
 .summary-text {
-    color: #374151;
+    color: var(--c-text-2);
 }
 .muted {
-    color: #9ca3af;
+    color: var(--c-text-3);
     font-size: 12.5px;
 }
 </style>

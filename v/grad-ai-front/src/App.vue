@@ -6,26 +6,7 @@
 </script>
 
 <style>
-:root {
-    /* 品牌色：青蓝主色 + 柔和绿辅助 + AI 紫色点缀 */
-    --brand-primary: #2878d0;
-    --brand-primary-dark: #1e5fa8;
-    --brand-primary-soft: #e8f1fc;
-    --brand-green: #246b52;
-    --brand-green-soft: #e7f1ec;
-    --brand-ai: #7963c8;
-    --brand-ai-soft: #f0edfb;
-    --brand-bg: #f7f8fa;
-
-    --el-color-primary: #2878d0;
-    --el-color-primary-light-3: #5b9be0;
-    --el-color-primary-light-5: #8fbaea;
-    --el-color-primary-light-7: #c3d9f3;
-    --el-color-primary-light-8: #d9e8f8;
-    --el-color-primary-light-9: #eef5fd;
-    --el-color-primary-dark-2: #1e5fa8;
-    --el-border-radius-base: 10px;
-}
+/* 设计令牌（含亮/暗主题）定义在 styles/tokens.css，通过 html.dark 切换 */
 
 * {
     margin: 0;
@@ -36,12 +17,19 @@ html, body, #app {
     width: 100%;
     height: 100%;
 }
+html {
+    color-scheme: light;
+}
+html.dark {
+    color-scheme: dark;
+}
 body {
-    background: var(--brand-bg);
-    color: #1f2937;
+    background: var(--c-bg-page);
+    color: var(--c-text-1);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
         "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 
 /* 统一页面容器与标题 */
@@ -55,19 +43,21 @@ body {
     margin-bottom: 16px;
 }
 .page-title {
-    font-size: 20px;
+    font-size: var(--text-2xl);
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .page-desc {
     margin-top: 4px;
-    font-size: 13px;
-    color: #6b7280;
+    font-size: var(--text-sm);
+    color: var(--c-text-2);
 }
 .panel {
-    background: #fff;
-    border: 1px solid #eceff3;
-    border-radius: 14px;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
 @media (max-width: 640px) {

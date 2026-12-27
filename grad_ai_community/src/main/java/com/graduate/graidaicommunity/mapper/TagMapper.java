@@ -30,4 +30,22 @@ public interface TagMapper extends BaseMapper<Tag> {
      */
     @Update("UPDATE tag SET use_count = GREATEST(0, use_count + #{delta}) WHERE id = #{tagId}")
     int updateUseCount(@Param("tagId") Long tagId, @Param("delta") int delta);
+
+    /**
+     * 热门话题榜：按当前真实被使用的帖子数实时统计，只返回至少被一篇现存帖子使用的话题。
+     * 通过 post_tag + sys_post 关联计算，避免使用计数冗余字段过期导致 0 使用的话题占位凑数；
+     * 帖子被删除后其话题会自动从榜单消失。
+     */
+    @Select({
+            "SELECT t.id, t.name, t.category_id, t.sort, t.status, t.create_time,",
+            "       COUNT(pt.post_id) AS use_count",
+            "FROM tag t",
+            "JOIN post_tag pt ON pt.tag_id = t.id",
+            "JOIN sys_post p ON p.id = pt.post_id",
+            "WHERE t.status = 'NORMAL'",
+            "GROUP BY t.id, t.name, t.category_id, t.sort, t.status, t.create_time",
+            "ORDER BY use_count DESC, t.id ASC",
+            "LIMIT 10"
+    })
+    List<Tag> selectHotTags();
 }

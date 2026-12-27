@@ -164,8 +164,8 @@ onMounted(loadMessages)
 }
 .msg-tabs {
     display: inline-flex;
-    background: #fff;
-    border: 1px solid #ebedf0;
+    background: var(--c-bg-panel);
+    border: 1px solid var(--c-border);
     border-radius: 999px;
     padding: 3px;
 }
@@ -173,7 +173,7 @@ onMounted(loadMessages)
     border: none;
     background: transparent;
     font-size: 13.5px;
-    color: #6b7280;
+    color: var(--c-text-2);
     padding: 6px 18px;
     border-radius: 999px;
     cursor: pointer;
@@ -201,7 +201,7 @@ onMounted(loadMessages)
     border-bottom: none;
 }
 .msg-item:hover {
-    background: #fafbfc;
+    background: var(--c-bg-soft);
 }
 .msg-avatar {
     flex-shrink: 0;
@@ -210,8 +210,8 @@ onMounted(loadMessages)
     font-weight: 600;
 }
 .system-avatar {
-    background: #f3f4f6;
-    color: #4b5563;
+    background: var(--c-bg-soft);
+    color: var(--c-text-2);
 }
 .msg-body {
     flex: 1;
@@ -227,16 +227,16 @@ onMounted(loadMessages)
 .msg-name {
     font-size: 14px;
     font-weight: 500;
-    color: #111827;
+    color: var(--c-text-1);
 }
 .msg-time {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
     flex-shrink: 0;
 }
 .msg-text {
     font-size: 13px;
-    color: #6b7280;
+    color: var(--c-text-2);
     line-height: 1.5;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -248,7 +248,7 @@ onMounted(loadMessages)
     height: 20px;
     padding: 0 6px;
     border-radius: 999px;
-    background: #ef4444;
+    background: var(--c-danger);
     color: #fff;
     font-size: 11.5px;
     display: inline-flex;
@@ -259,7 +259,7 @@ onMounted(loadMessages)
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #ef4444;
+    background: var(--c-danger);
     flex-shrink: 0;
 }
 </style>

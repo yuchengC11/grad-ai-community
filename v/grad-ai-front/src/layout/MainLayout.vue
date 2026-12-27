@@ -37,6 +37,13 @@
                         <span>发布</span>
                     </el-button>
 
+                    <el-tooltip :content="isDark ? '切换为浅色模式' : '切换为深色模式'" placement="bottom">
+                        <el-icon class="icon-btn theme-toggle" @click="handleToggleTheme">
+                            <Sunny v-if="isDark" />
+                            <Moon v-else />
+                        </el-icon>
+                    </el-tooltip>
+
                     <el-tooltip content="消息中心" placement="bottom">
                         <el-badge
                             :value="unreadMessageCount"
@@ -89,12 +96,13 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, Bell, CircleCheckFilled, EditPen, School, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, CircleCheckFilled, EditPen, Moon, School, Search, Sunny } from '@element-plus/icons-vue'
 import AiAssistant from '@/components/AiAssistant.vue'
 import { getUserInfo } from '@/api/user'
 import { getUnreadCount } from '@/api/message'
 import { getUnreadCount as getPrivateUnreadCount } from '@/api/chat'
 import { addSearchHistory } from '@/utils/searchHistory'
+import { getTheme, setTheme } from '@/utils/theme'
 
 const router = useRouter()
 const route = useRoute()
@@ -113,6 +121,13 @@ const handleSearch = () => {
 }
 
 const go = (path) => router.push(path)
+
+// 亮 / 暗主题切换（持久化到 localStorage，与 index.html 防闪烁脚本一致）
+const isDark = ref(getTheme() === 'dark')
+const handleToggleTheme = () => {
+    isDark.value = !isDark.value
+    setTheme(isDark.value ? 'dark' : 'light')
+}
 
 const userInfo = ref(null)
 const unreadMessageCount = ref(0)
@@ -179,7 +194,7 @@ const handleCommand = async (command) => {
         localStorage.removeItem('userId')
         userInfo.value = null
         ElMessage.success('已退出登录')
-        router.push('/home')
+        router.replace('/login')
         return
     }
     go(`/${command}`)
@@ -201,12 +216,16 @@ onMounted(async () => {
 
 .top-nav {
     height: 64px;
-    background: #fff;
-    border-bottom: 1px solid #edf0f4;
+    /* 毛玻璃半透明顶栏 */
+    background: color-mix(in srgb, var(--c-bg-panel) 82%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border-bottom: 1px solid var(--c-border);
     position: sticky;
     top: 0;
     z-index: 100;
     flex-shrink: 0;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .nav-inner {
     width: min(max(80vw, 1100px), 1600px, 100%);
@@ -229,20 +248,25 @@ onMounted(async () => {
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: var(--brand-primary);
+    background: var(--brand-primary-grad);
     color: #fff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 19px;
-    box-shadow: 0 4px 10px rgba(40, 120, 208, 0.24);
+    box-shadow: var(--shadow-2);
+    transition: transform var(--dur) var(--ease);
+}
+.brand:hover .brand-mark {
+    transform: scale(1.06) rotate(-3deg);
 }
 .brand-name {
-    font-size: 17px;
+    font-size: var(--text-lg);
     font-weight: 700;
-    color: #111827;
+    color: var(--c-text-1);
     letter-spacing: 0.2px;
     white-space: nowrap;
+    transition: color var(--dur) var(--ease);
 }
 
 .nav-search {
@@ -252,14 +276,19 @@ onMounted(async () => {
     margin: 0 10px;
 }
 .nav-search :deep(.el-input__wrapper) {
-    border-radius: 999px;
-    background: #f4f6f9;
+    border-radius: var(--radius-pill);
+    background: var(--c-bg-soft);
     box-shadow: none;
-    border: 1px solid #edf0f4;
+    border: 1px solid var(--c-border);
     padding: 2px 14px;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.nav-search :deep(.el-input__wrapper:hover) {
+    background: var(--c-bg-panel);
+    border-color: var(--c-border-strong);
 }
 .nav-search :deep(.el-input__wrapper.is-focus) {
-    background: #fff;
+    background: var(--c-bg-panel);
     border-color: var(--brand-primary);
     box-shadow: 0 0 0 1px var(--brand-primary) inset;
 }
@@ -278,31 +307,41 @@ onMounted(async () => {
     font-size: 12.5px;
     color: var(--brand-primary);
     background: var(--brand-primary-soft);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 5px 10px;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background var(--dur) var(--ease);
 }
 .admin-role:hover {
-    background: #d9e8f8;
+    background: var(--c-bg-hover);
 }
 .admin-role .el-icon {
     font-size: 14px;
 }
 .publish-btn {
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 8px 18px;
     font-weight: 500;
-    box-shadow: 0 4px 10px rgba(40, 120, 208, 0.2);
+    border: none;
+    background: var(--brand-primary-grad);
+    box-shadow: var(--shadow-2);
+    transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.publish-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(46, 124, 230, 0.32);
 }
 .icon-btn {
     font-size: 19px;
-    color: #6b7280;
+    color: var(--c-text-2);
     cursor: pointer;
-    transition: color 0.2s;
+    transition: color var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 .icon-btn:hover {
     color: var(--brand-primary);
+}
+.theme-toggle:hover {
+    transform: rotate(15deg);
 }
 
 .msg-badge-wrap {
@@ -320,12 +359,12 @@ onMounted(async () => {
     align-items: center;
     gap: 7px;
     padding: 4px 8px 4px 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background var(--dur) var(--ease);
 }
 .user-entry:hover {
-    background: #f3f4f6;
+    background: var(--c-bg-hover);
 }
 .user-avatar {
     background: var(--brand-primary-soft);
@@ -334,16 +373,17 @@ onMounted(async () => {
     font-size: 13px;
 }
 .user-name {
-    font-size: 14px;
-    color: #1f2937;
+    font-size: var(--text-md);
+    color: var(--c-text-1);
     max-width: 76px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    transition: color var(--dur) var(--ease);
 }
 .arrow {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--c-text-3);
 }
 .auth-buttons {
     display: flex;
